@@ -2,7 +2,7 @@
 <html lang="pt">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 <title>PPL — António Rosa</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -10,36 +10,54 @@
     --bg: #f5f5f5; --card: #fff; --border: #e0e0e0;
     --muted: #888; --input-bg: #fafafa;
     --green: #2d7a2d; --red: #c0392b;
+    --page-width: 96rem;
+    --gutter: clamp(.625rem, 2.4vw, 2rem);
+    --gap: clamp(.75rem, 1.65vw, 1.5rem);
   }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #222; font-size: 15px; }
 
-  nav { background: #111; color: #fff; display: flex; position: sticky; top: 0; z-index: 100; }
-  nav button { flex: 1; padding: 14px 8px; background: none; border: none; color: #aaa; font-size: 13px; font-weight: 600; letter-spacing: .5px; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav { background: #111; color: #fff; position: sticky; top: 0; z-index: 100; padding-top: env(safe-area-inset-top, 0px); }
+  .nav-tabs, main > section {
+    width: 100%; max-width: var(--page-width); margin: 0 auto;
+    padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+    padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+  }
+  .nav-tabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  nav button { min-width: 0; min-height: 46px; padding: 10px 4px; background: none; border: none; color: #aaa; font-size: 13px; font-weight: 600; letter-spacing: .5px; cursor: pointer; border-bottom: 3px solid transparent; }
   nav button.active { color: #fff; border-bottom-color: #fff; }
 
-  section { display: none; padding: 12px; max-width: 500px; margin: 0 auto; }
-  section.active { display: block; }
+  main > section { display: none; padding-top: var(--gap); padding-bottom: max(var(--gap), env(safe-area-inset-bottom, 0px)); }
+  main > section.active { display: grid; align-items: start; gap: var(--gap); }
+  .workout-list, .summary-panel { display: grid; align-content: start; gap: var(--gap); }
+  main > section > *, .workout-list > *, .summary-panel > *, .field, .macro-cell { min-width: 0; }
 
-  .card { background: var(--card); border-radius: 10px; margin-bottom: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+  .card { background: var(--card); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
   .card-hdr { background: #111; color: #fff; padding: 10px 14px; font-size: 13px; font-weight: 700; letter-spacing: .5px; display: flex; justify-content: space-between; align-items: center; }
   .card-hdr span.sub { font-weight: 400; color: #aaa; font-size: 11px; }
   .card-body { padding: 12px 14px; }
 
-  .meta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-  .meta-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .meta-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+  .meta-row:last-child { margin-bottom: 0; }
+  .meta-row.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .field input, .field select, .macro-cell input, .series-table input { min-width: 0; max-width: 100%; }
   .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
   .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 14px; background: var(--input-bg); color: #222; -webkit-appearance: none; }
   .field input:focus, .field select:focus { outline: none; border-color: #111; }
 
   /* GRUPO SELECTOR */
-  .grupo-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
-  .grupo-scroll::-webkit-scrollbar { display: none; }
-  .grupo-chip { flex-shrink: 0; padding: 8px 14px; border: 2px solid var(--border); border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; color: #555; white-space: nowrap; background: #fff; transition: all .15s; }
+  .grupo-scroll { display: flex; flex-wrap: wrap; gap: 7px; }
+  .group-field { display: none; }
+  .group-field label { display: block; color: #555; font-size: .8rem; font-weight: 600; margin-bottom: 4px; }
+  .group-field select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; background: #fff; color: #222; font: inherit; }
+  .grupo-chip { font-family: inherit; max-width: 100%; padding: 8px 14px; border: 2px solid var(--border); border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; color: #555; white-space: nowrap; background: #fff; transition: all .15s; }
   .grupo-chip.selected { border-color: #111; background: #111; color: #fff; }
 
   /* EXERCISE ROWS */
-  .ex-block { border-bottom: 1px solid #f0f0f0; }
-  .ex-block:last-child { border-bottom: none; }
+  .exercise-list, #meals-container, #hist-container { display: grid; }
+  .exercise-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1px; background: #ececec; }
+  .ex-block { min-width: 0; background: var(--card); }
+  .ex-title, .ex-badge, .hist-entry, .modal-title, .modal-note { overflow-wrap: anywhere; }
+  .ex-badge:empty { display: none; }
   .ex-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
   .ex-toggle { flex-shrink: 0; width: 44px; height: 26px; border-radius: 13px; background: #ddd; border: none; cursor: pointer; position: relative; transition: background .2s; }
   .ex-toggle::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
@@ -50,19 +68,20 @@
   .ex-title small { font-size: 11px; color: #aaa; }
   .ex-badge { font-size: 11px; color: #aaa; white-space: nowrap; flex-shrink: 0; }
   .ex-badge.has-data { color: var(--green); font-weight: 700; }
-  .info-btn { background: none; border: 1px solid #ddd; border-radius: 50%; width: 22px; height: 22px; font-size: 11px; cursor: pointer; color: #888; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .info-btn { background: none; border: 1px solid #ddd; border-radius: 50%; width: 32px; height: 32px; font-size: 13px; cursor: pointer; color: #666; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
 
   .ex-body { display: none; padding: 0 12px 10px; }
   .ex-body.open { display: block; }
 
-  .series-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 6px; }
+  .series-table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 13px; margin-bottom: 6px; }
   .series-table th { text-align: center; padding: 4px 2px; color: var(--muted); font-size: 10px; font-weight: 600; border-bottom: 1px solid #eee; }
   .series-table th:first-child { text-align: left; width: 24px; }
+  .series-table th:last-child { width: 32px; }
   .series-table td { padding: 4px 2px; vertical-align: middle; }
   .series-table td:first-child { text-align: center; font-size: 11px; color: #aaa; font-weight: 700; }
   .series-table input { width: 100%; padding: 6px 4px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; background: var(--input-bg); text-align: center; -webkit-appearance: none; }
   .series-table input:focus { outline: none; border-color: #111; }
-  .del-btn { background: none; border: none; color: #ccc; font-size: 16px; cursor: pointer; padding: 0 2px; line-height: 1; }
+  .del-btn { min-width: 26px; min-height: 32px; background: none; border: none; color: #ccc; font-size: 16px; cursor: pointer; padding: 0 2px; line-height: 1; }
   .del-btn:hover { color: var(--red); }
   .add-serie-btn { width: 100%; padding: 7px; background: #f5f5f5; border: 1px dashed #ccc; border-radius: 7px; font-size: 12px; color: #888; cursor: pointer; margin-top: 2px; }
   .add-serie-btn:hover { background: #eee; }
@@ -70,7 +89,20 @@
   /* INFO MODAL */
   .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; align-items: flex-end; justify-content: center; }
   .modal-overlay.open { display: flex; }
-  .modal { background: #fff; border-radius: 16px 16px 0 0; padding: 20px 18px 32px; width: 100%; max-width: 500px; max-height: 80vh; overflow-y: auto; }
+  .modal, .aval-modal {
+    width: 100%; min-width: 0; max-height: 100%; overflow-y: auto; overscroll-behavior: contain;
+    padding: var(--gap); padding-bottom: max(var(--gap), env(safe-area-inset-bottom, 0px));
+    border-radius: 16px 16px 0 0; background: #fff;
+  }
+  .modal-overlay, .aval-overlay {
+    top: var(--visible-top, 0px); bottom: auto; left: 0; right: 0;
+    height: var(--visible-height, 100%);
+    padding-top: max(.375rem, env(safe-area-inset-top, 0px));
+    padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px);
+  }
+  @supports (height: 100dvh) {
+    .modal-overlay, .aval-overlay { height: var(--visible-height, 100dvh); }
+  }
   .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
   .modal-sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
   .modal-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
@@ -84,12 +116,12 @@
   .modal-close { width: 100%; padding: 12px; background: #111; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 16px; }
 
   /* CALORIC BOX */
-  .cal-box { background: linear-gradient(135deg, #1a1a2e 0%, #111 100%); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; color: #fff; }
+  .cal-box { background: linear-gradient(135deg, #1a1a2e 0%, #111 100%); border-radius: 10px; padding: 14px 16px; color: #fff; }
   .cal-box-title { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: #888; margin-bottom: 10px; }
   .cal-main { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
   .cal-num { font-size: 36px; font-weight: 800; }
   .cal-unit { font-size: 14px; color: #aaa; }
-  .cal-breakdown { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .cal-breakdown { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
   .cal-item { text-align: center; }
   .cal-item .cv { font-size: 16px; font-weight: 700; }
   .cal-item .cl { font-size: 10px; color: #777; margin-top: 2px; }
@@ -99,9 +131,9 @@
   textarea:focus { outline: none; border-color: #111; }
 
   /* AVALIAÇÃO MODAL */
-  .aval-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 300; align-items: flex-end; justify-content: center; }
+  .aval-overlay { display: none; position: fixed; background: rgba(0,0,0,.55); z-index: 300; align-items: flex-end; justify-content: center; }
   .aval-overlay.open { display: flex; }
-  .aval-modal { background: #fff; border-radius: 20px 20px 0 0; padding: 24px 20px 36px; width: 100%; max-width: 500px; }
+  .aval-modal { max-width: 40rem; }
   .aval-modal h3 { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
   .aval-modal .aval-sub { font-size: 12px; color: #888; margin-bottom: 20px; }
   .aval-section { margin-bottom: 18px; }
@@ -122,27 +154,28 @@
   .aval-save:active { background: #333; }
 
   /* Terminar treino btn */
-  .end-btn { width: 100%; padding: 14px; background: linear-gradient(135deg,#c0392b,#e74c3c); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; margin-bottom: 10px; display: none; letter-spacing: .3px; }
+  .end-btn { width: 100%; padding: 14px; background: linear-gradient(135deg,#c0392b,#e74c3c); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; display: none; letter-spacing: .3px; }
   .end-btn.visible { display: block; }
 
   /* avaliação no histórico */
   .aval-stars-small { color: #f4c430; letter-spacing: 1px; font-size: 13px; }
 
   /* NUTRITION */
-  .meal-card { background: var(--card); border-radius: 10px; margin-bottom: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+  #meals-container { grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--gap); }
+  .meal-card { min-width: 0; background: var(--card); border-radius: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
   .meal-hdr { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
   .meal-num { background: #111; color: #fff; border-radius: 6px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
   .meal-hdr input { flex: 1; border: none; font-size: 14px; background: none; color: #222; padding: 0; min-width: 0; }
   .meal-hdr input:focus { outline: none; }
-  .meal-hdr input.hora { width: 60px; flex: none; color: var(--muted); font-size: 13px; text-align: right; }
-  .macro-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; padding: 8px 12px; }
+  .meal-hdr input.hora { width: 7.25em; max-width: 48%; flex: none; color: var(--muted); font-size: 13px; text-align: right; }
+  .macro-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 8px 12px; }
   .macro-cell label { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-bottom: 3px; }
   .macro-cell input { width: 100%; padding: 7px 4px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; text-align: center; background: var(--input-bg); -webkit-appearance: none; }
   .macro-cell input:focus { outline: none; border-color: #111; }
 
-  .totals { background: #111; color: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+  .totals { background: #111; color: #fff; border-radius: 10px; padding: 12px 14px; }
   .totals-title { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: #aaa; margin-bottom: 8px; }
-  .totals-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; }
+  .totals-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
   .total-cell { text-align: center; }
   .total-cell .val { font-size: 20px; font-weight: 700; }
   .total-cell .lbl { font-size: 10px; color: #888; margin-top: 2px; }
@@ -153,23 +186,25 @@
   .hc-fill   { background: #81c784; }
   .gord-fill { background: #ffb74d; }
 
-  .supp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .supp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
   .supp-btn { padding: 10px 8px; border-radius: 8px; border: 2px solid var(--border); background: var(--input-bg); font-size: 12px; font-weight: 600; color: #555; cursor: pointer; text-align: center; user-select: none; }
   .supp-btn.checked { border-color: var(--green); background: #e8f5e9; color: var(--green); }
 
-  .save-btn { width: 100%; padding: 14px; background: #111; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 20px; }
+  .save-btn { width: 100%; padding: 14px; background: #111; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; }
   .save-btn:active { background: #333; }
 
-  .hist-entry { background: var(--card); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  #hist-container { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--gap); align-items: start; }
+  #hist-container .empty-state { grid-column: 1 / -1; }
+  .hist-entry { min-width: 0; background: var(--card); border-radius: 8px; padding: 10px 12px; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
   .hist-hdr { font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; }
   .hist-del { color: #ccc; font-size: 16px; cursor: pointer; }
   .hist-del:hover { color: var(--red); }
   .empty-state { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 14px; }
   #agua-bar { display: flex; gap: 4px; flex-wrap: wrap; padding: 2px 0 6px; }
-  #modal { top: 0; right: 0; bottom: 0; left: 0; }
-  .demo-dialog { max-width: 555px; max-height: 94vh; max-height: 94dvh; padding-bottom: max(18px,env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .demo-dialog { max-width: 42rem; }
+  .demo-player, .demo-details { min-width: 0; }
   .demo-dialog:focus { outline: none; }
-  .demo-stage { position: relative; width: 100%; aspect-ratio: 1.52; overflow: hidden; border-radius: 12px; border: 1px solid #d5dfd9; background: radial-gradient(ellipse at 42% 23%,#fcfcf7 0%,#edf2ec 62%,#dce7df 100%); }
+  .demo-stage { position: relative; width: 100%; max-height: 53vh; max-height: 53dvh; overflow: hidden; border-radius: 12px; border: 1px solid #d5dfd9; background: radial-gradient(ellipse at 42% 23%,#fcfcf7 0%,#edf2ec 62%,#dce7df 100%); }
   .demo-stage::before { content: ""; display: block; padding-top: 65.79%; }
   .demo-stage canvas { display: block; position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; }
   .demo-controls,.demo-variant-row { display: flex; align-items: center; gap: 8px; }
@@ -178,7 +213,7 @@
   .demo-variant-row label { font-size: 13px; font-weight: 600; color: #43544f; }
   .demo-variant-row select { flex: 1; min-width: 0; }
   .demo-controls { margin: 0 0 15px; flex-wrap: wrap; }
-  .demo-controls button,.demo-dialog select { min-height: 35px; border-radius: 7px; color: #293d37; border: 1px solid #d2dcd4; background: #fff; padding: 5px 9px; font-size: 12px; line-height: 1.2; font-family: inherit; font-weight: 600; cursor: pointer; }
+  .demo-controls button,.demo-dialog select { min-height: 40px; border-radius: 7px; color: #293d37; border: 1px solid #d2dcd4; background: #fff; padding: 5px 9px; font-size: 12px; line-height: 1.2; font-family: inherit; font-weight: 600; cursor: pointer; }
   .demo-controls select { margin-left: auto; min-width: 96px; }
   .demo-controls .demo-play { min-width: 77px; background: #255753; color: #fff; border-color: #255753; }
   .demo-play::before { content: '▶'; font-size: 9px; margin-right: 5px; }
@@ -187,39 +222,140 @@
   .demo-speeds button[aria-pressed="true"] { background: #e0eee8; border-color: #92b9ab; color: #174e42; }
   .demo-muscles { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
   #demo-time { display: block; width: 100%; height: 22px; accent-color: #356e64; margin: 2px 0 5px; cursor: pointer; }
-  @media (min-width: 650px) and (min-height: 480px) { #modal { align-items: center; } .demo-dialog { border-radius: 16px; } }
-  @media (max-height: 570px) and (orientation: landscape) { .demo-stage { width: min(100%,365px); margin: 0 auto; } }
+  .ex-header {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "toggle title info" "toggle badge info";
+    column-gap: 9px; row-gap: 0;
+  }
+  .ex-toggle { grid-area: toggle; }
+  .ex-title { grid-area: title; }
+  .info-btn { grid-area: info; }
+  .ex-badge { grid-area: badge; white-space: normal; }
+  .meal-card, .hist-entry { align-self: start; }
+  .total-cell, .cal-item, .pill { min-width: 0; overflow-wrap: anywhere; }
+  .supp-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.25rem), 1fr)); }
+  textarea { display: block; }
+  button:focus-visible, select:focus-visible { outline: 2px solid #356e64; outline-offset: 2px; }
+
+  @media (max-width: 36rem), (max-width: 60rem) and (max-height: 28rem) {
+    .group-field { display: block; }
+    .grupo-scroll { display: none; }
+  }
+
+  @media (max-width: 30rem) {
+    .meta-row.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .meta-row.three > .field:first-child { grid-column: 1 / -1; }
+    .card-body { padding: 12px; }
+    .ex-header { padding: 10px; }
+  }
+
+  @media (max-width: 21.5rem) {
+    .meta-row:not(.three) { grid-template-columns: minmax(0, 1fr); }
+    .macro-row, .totals-grid, .pill-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .demo-controls { gap: 5px; }
+    .demo-controls select { margin-left: 0; }
+  }
+
+  @media (pointer: coarse), (max-width: 36rem) {
+    .field input, .field select, .group-field select, .series-table input, .macro-cell input,
+    .meal-hdr input, .meal-hdr input.hora, textarea, .aval-textarea, .demo-dialog select { font-size: 16px; }
+    .field input, .field select, .series-table input, .macro-cell input, .meal-hdr input,
+    .supp-btn, .grupo-chip, .pill, .demo-controls button, .demo-dialog select { min-height: 44px; }
+    .info-btn { width: 40px; height: 40px; }
+    .ex-toggle::before { content: ""; position: absolute; top: -9px; right: 0; bottom: -9px; left: 0; }
+  }
+
+  @media (min-width: 39rem) {
+    .modal-overlay, .aval-overlay {
+      align-items: center;
+      padding: var(--gutter);
+      padding-top: max(var(--gutter), env(safe-area-inset-top, 0px));
+      padding-right: max(var(--gutter), env(safe-area-inset-right, 0px));
+      padding-bottom: max(var(--gutter), env(safe-area-inset-bottom, 0px));
+      padding-left: max(var(--gutter), env(safe-area-inset-left, 0px));
+    }
+    .modal, .aval-modal { border-radius: 16px; }
+    .card-hdr { font-size: .9rem; }
+    .ex-title strong, .hist-entry { font-size: .9rem; }
+    .ex-title small, .field label, .macro-cell label { font-size: .75rem; }
+  }
+
+  @media (min-width: 46rem) {
+    .session-card .card-body, .day-card .card-body { display: grid; gap: 12px; align-items: end; }
+    .session-card .card-body { grid-template-columns: minmax(0, 1.2fr) repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr); }
+    .day-card .card-body { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .session-card .meta-row, .day-card .meta-row { display: contents; }
+    #agua-bar { grid-column: 1 / -1; }
+  }
+
+  @media (min-width: 48rem), (min-width: 35rem) and (max-height: 31rem) and (orientation: landscape) {
+    .demo-dialog {
+      max-width: 68rem; display: grid; align-items: start;
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); column-gap: var(--gap);
+    }
+    .demo-heading { grid-column: 1 / -1; }
+    .demo-controls { margin-bottom: 0; }
+    .demo-stage { max-height: 62vh; max-height: 62dvh; }
+    .demo-details .modal-close { margin-top: 12px; }
+  }
+
+  @media (min-width: 59rem) {
+    #treino.active, #nutricao.active { grid-template-columns: minmax(0, 1fr) minmax(17rem, .44fr); }
+    #treino.active { grid-template-areas: "session session" "list summary"; }
+    .session-card { grid-area: session; }
+    .workout-list { grid-area: list; }
+    #treino .summary-panel { grid-area: summary; }
+    #nutricao.active { grid-template-areas: "day totals" "meals summary"; }
+    .day-card { grid-area: day; }
+    .totals { grid-area: totals; }
+    #meals-container { grid-area: meals; }
+    #nutricao .summary-panel { grid-area: summary; }
+    .totals-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 15px; }
+  }
+
+  @media (orientation: landscape) and (max-height: 31rem) {
+    nav { position: static; }
+    .modal-overlay, .aval-overlay { padding-top: max(4px, env(safe-area-inset-top, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
+    .modal, .aval-modal { padding-top: .625rem; padding-bottom: max(.625rem, env(safe-area-inset-bottom, 0px)); }
+    .demo-stage { max-height: 50vh; max-height: 50dvh; }
+  }
 </style>
 </head>
 <body>
 
 <div class="modal-overlay" id="modal" onclick="closeModal(event)">
   <div class="modal demo-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
-    <div class="modal-title" id="modal-title"></div>
-    <div class="modal-sub" id="modal-sub"></div>
-    <div class="demo-variant-row" id="demo-variant-wrap" hidden>
-      <label for="demo-variant">Variante</label>
-      <select id="demo-variant"></select>
+    <div class="demo-heading">
+      <div class="modal-title" id="modal-title"></div>
+      <div class="modal-sub" id="modal-sub"></div>
     </div>
-    <div class="demo-stage">
-      <canvas id="demo-canvas" role="img" aria-label="Demonstração do exercício"></canvas>
-    </div>
-    <input id="demo-time" type="range" min="0" max="1000" value="0" aria-label="Posição na repetição">
-    <div class="demo-controls">
-      <button type="button" class="demo-play" id="demo-play">Pausar</button>
-      <div class="demo-speeds" role="group" aria-label="Velocidade da animação">
-        <button type="button" data-demo-speed="0.5" aria-pressed="false">0,5×</button>
-        <button type="button" data-demo-speed="1" aria-pressed="true">1×</button>
+    <div class="demo-player">
+      <div class="demo-variant-row" id="demo-variant-wrap" hidden>
+        <label for="demo-variant">Variante</label>
+        <select id="demo-variant"></select>
       </div>
-      <select id="demo-view" aria-label="Ângulo de visão">
-        <option value="default">Vista inicial</option>
-        <option value="front">De frente</option>
-        <option value="side">De lado</option>
-      </select>
+      <div class="demo-stage">
+        <canvas id="demo-canvas" role="img" aria-label="Demonstração do exercício"></canvas>
+      </div>
+      <input id="demo-time" type="range" min="0" max="1000" value="0" aria-label="Posição na repetição">
+      <div class="demo-controls">
+        <button type="button" class="demo-play" id="demo-play">Pausar</button>
+        <div class="demo-speeds" role="group" aria-label="Velocidade da animação">
+          <button type="button" data-demo-speed="0.5" aria-pressed="false">0,5×</button>
+          <button type="button" data-demo-speed="1" aria-pressed="true">1×</button>
+        </div>
+        <select id="demo-view" aria-label="Ângulo de visão">
+          <option value="default">Vista inicial</option>
+          <option value="front">De frente</option>
+          <option value="side">De lado</option>
+        </select>
+      </div>
     </div>
-    <div id="modal-rows"></div>
-    <div class="modal-note" id="modal-note"></div>
-    <button class="modal-close" onclick="closeModalBtn()">Fechar</button>
+    <div class="demo-details">
+      <div id="modal-rows"></div>
+      <div class="modal-note" id="modal-note"></div>
+      <button class="modal-close" onclick="closeModalBtn()">Fechar</button>
+    </div>
   </div>
 </div>
 
@@ -268,15 +404,18 @@
   </div>
 </div>
 
-<nav>
-  <button class="active" onclick="showTab('treino',this)">TREINO</button>
-  <button onclick="showTab('nutricao',this)">NUTRIÇÃO</button>
-  <button onclick="showTab('historico',this)">HISTÓRICO</button>
+<nav aria-label="Secções da aplicação">
+  <div class="nav-tabs">
+    <button class="active" onclick="showTab('treino',this)">TREINO</button>
+    <button onclick="showTab('nutricao',this)">NUTRIÇÃO</button>
+    <button onclick="showTab('historico',this)">HISTÓRICO</button>
+  </div>
 </nav>
 
+<main>
 <!-- TREINO -->
 <section id="treino" class="active">
-  <div class="card" style="margin-top:12px">
+  <div class="card session-card">
     <div class="card-hdr">Sessão</div>
     <div class="card-body">
       <div class="meta-row three">
@@ -297,33 +436,39 @@
     </div>
   </div>
 
-  <!-- Grupo chips -->
-  <div class="grupo-scroll" id="grupo-scroll"></div>
-
-  <div id="ex-container"></div>
-
-  <div class="cal-box" id="cal-box" style="display:none">
-    <div class="cal-box-title">GASTO CALÓRICO ESTIMADO</div>
-    <div class="cal-main"><div class="cal-num" id="cal-total">—</div><div class="cal-unit">kcal</div></div>
-    <div class="cal-breakdown">
-      <div class="cal-item"><div class="cv" id="cal-vol">—</div><div class="cl">Volume kg·reps</div></div>
-      <div class="cal-item"><div class="cv" id="cal-dur">—</div><div class="cl">Duração est.</div></div>
-      <div class="cal-item"><div class="cv" id="cal-mets">—</div><div class="cl">MET médio</div></div>
+  <div class="workout-list">
+    <div class="group-field">
+      <label for="grupo-select">Grupo muscular</label>
+      <select id="grupo-select" onchange="selectGrupo(this)"></select>
     </div>
-    <div class="cal-note" id="cal-note"></div>
+    <div class="grupo-scroll" id="grupo-scroll" role="group" aria-label="Grupo muscular"></div>
+    <div id="ex-container"></div>
   </div>
 
-  <div class="card">
-    <div class="card-hdr">Notas</div>
-    <div class="card-body"><textarea id="t-notas" placeholder="Sensações, progressões, ajustes…"></textarea></div>
+  <div class="summary-panel">
+    <div class="cal-box" id="cal-box" style="display:none">
+      <div class="cal-box-title">GASTO CALÓRICO ESTIMADO</div>
+      <div class="cal-main"><div class="cal-num" id="cal-total">—</div><div class="cal-unit">kcal</div></div>
+      <div class="cal-breakdown">
+        <div class="cal-item"><div class="cv" id="cal-vol">—</div><div class="cl">Volume kg·reps</div></div>
+        <div class="cal-item"><div class="cv" id="cal-dur">—</div><div class="cl">Duração est.</div></div>
+        <div class="cal-item"><div class="cv" id="cal-mets">—</div><div class="cl">MET médio</div></div>
+      </div>
+      <div class="cal-note" id="cal-note"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-hdr">Notas</div>
+      <div class="card-body"><textarea id="t-notas" placeholder="Sensações, progressões, ajustes…"></textarea></div>
+    </div>
+    <button class="end-btn" id="end-btn" onclick="openAvaliacao()">🏁 Terminar Treino</button>
+    <button class="save-btn" onclick="saveTreino()">💾 Guardar Sessão</button>
   </div>
-  <button class="end-btn" id="end-btn" onclick="openAvaliacao()">🏁 Terminar Treino</button>
-  <button class="save-btn" onclick="saveTreino()">💾 Guardar Sessão</button>
 </section>
 
 <!-- NUTRIÇÃO -->
 <section id="nutricao">
-  <div class="card" style="margin-top:12px">
+  <div class="card day-card">
     <div class="card-hdr">Dia</div>
     <div class="card-body">
       <div class="meta-row">
@@ -347,30 +492,33 @@
     </div>
   </div>
   <div id="meals-container"></div>
-  <div class="card">
-    <div class="card-hdr">Suplementos</div>
-    <div class="card-body">
-      <div class="supp-grid">
-        <div class="supp-btn" onclick="this.classList.toggle('checked')">Electrólitos</div>
-        <div class="supp-btn" onclick="this.classList.toggle('checked')">Whey</div>
-        <div class="supp-btn" onclick="this.classList.toggle('checked')">Colagénio + Vit C</div>
-        <div class="supp-btn" onclick="this.classList.toggle('checked')">Magnésio</div>
-        <div class="supp-btn" onclick="this.classList.toggle('checked')">Mel pré-treino</div>
-        <div class="supp-btn" onclick="this.classList.toggle('checked')">Creatina</div>
+  <div class="summary-panel">
+    <div class="card">
+      <div class="card-hdr">Suplementos</div>
+      <div class="card-body">
+        <div class="supp-grid">
+          <div class="supp-btn" onclick="this.classList.toggle('checked')">Electrólitos</div>
+          <div class="supp-btn" onclick="this.classList.toggle('checked')">Whey</div>
+          <div class="supp-btn" onclick="this.classList.toggle('checked')">Colagénio + Vit C</div>
+          <div class="supp-btn" onclick="this.classList.toggle('checked')">Magnésio</div>
+          <div class="supp-btn" onclick="this.classList.toggle('checked')">Mel pré-treino</div>
+          <div class="supp-btn" onclick="this.classList.toggle('checked')">Creatina</div>
+        </div>
       </div>
     </div>
+    <div class="card">
+      <div class="card-hdr">Notas</div>
+      <div class="card-body"><textarea id="n-notas" placeholder="Saciedade, energia, bem-estar…"></textarea></div>
+    </div>
+    <button class="save-btn" onclick="saveNutricao()">💾 Guardar Dia</button>
   </div>
-  <div class="card">
-    <div class="card-hdr">Notas</div>
-    <div class="card-body"><textarea id="n-notas" placeholder="Saciedade, energia, bem-estar…"></textarea></div>
-  </div>
-  <button class="save-btn" onclick="saveNutricao()">💾 Guardar Dia</button>
 </section>
 
 <!-- HISTÓRICO -->
 <section id="historico">
-  <div style="margin-top:12px" id="hist-container"></div>
+  <div id="hist-container"></div>
 </section>
+</main>
 
 <script>
 // ═══════════════════════════════════════════════════════════════════════
@@ -474,6 +622,24 @@ let pendingTreinoEntry = null; // treino saved before avaliação
 // ═══════════════════════════════════════════════════════════════════════
 // INIT
 // ═══════════════════════════════════════════════════════════════════════
+// Alguns teclados móveis reduzem apenas a área visível do navegador.
+if (window.visualViewport) {
+  const viewport = window.visualViewport;
+  const syncVisibleArea = () => {
+    const style = document.documentElement.style;
+    if (Math.abs(viewport.scale - 1) < .01 && viewport.height > 0) {
+      style.setProperty('--visible-top', Math.max(0, viewport.offsetTop) + 'px');
+      style.setProperty('--visible-height', viewport.height + 'px');
+    } else {
+      style.removeProperty('--visible-top');
+      style.removeProperty('--visible-height');
+    }
+  };
+  viewport.addEventListener('resize', syncVisibleArea);
+  viewport.addEventListener('scroll', syncVisibleArea);
+  syncVisibleArea();
+}
+
 document.addEventListener('DOMContentLoaded', () => {
   const today = new Date().toISOString().slice(0,10);
   document.getElementById('t-data').value = today;
@@ -500,15 +666,32 @@ function showTab(id, btn) {
 // GRUPO CHIPS
 // ═══════════════════════════════════════════════════════════════════════
 function renderGrupoChips() {
-  const container = document.getElementById('grupo-scroll');
-  container.innerHTML = GRUPOS.map((g, i) =>
-    `<div class="grupo-chip${i===0?' selected':''}" onclick="selectGrupo(this,'${g}')">${g}</div>`
-  ).join('');
+  const select = document.getElementById('grupo-select');
+  const group = document.getElementById('grupo-scroll');
+  select.options.length = 0;
+  group.textContent = '';
+  for (const nome of GRUPOS) {
+    select.add(new Option(nome, nome, false, nome === currentGrupo));
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.value = nome;
+    button.textContent = nome;
+    button.className = 'grupo-chip';
+    button.classList.toggle('selected', nome === currentGrupo);
+    button.setAttribute('aria-pressed', String(nome === currentGrupo));
+    button.onclick = () => selectGrupo(button);
+    group.appendChild(button);
+  }
 }
 
-function selectGrupo(el, nome) {
-  document.querySelectorAll('.grupo-chip').forEach(c => c.classList.remove('selected'));
-  el.classList.add('selected');
+function selectGrupo(control, nome = control.value) {
+  if (nome === currentGrupo) return;
+  document.getElementById('grupo-select').value = nome;
+  document.querySelectorAll('.grupo-chip').forEach(button => {
+    const active = button.value === nome;
+    button.classList.toggle('selected', active);
+    button.setAttribute('aria-pressed', String(active));
+  });
   currentGrupo = nome;
   renderExercicios(nome);
   document.getElementById('cal-box').style.display = 'none';
@@ -519,7 +702,7 @@ function selectGrupo(el, nome) {
 // ═══════════════════════════════════════════════════════════════════════
 function renderExercicios(grupo) {
   const exs = EX[grupo] || [];
-  let html = `<div class="card"><div class="card-hdr">${grupo} <span class="sub">${exs.length} exercícios</span></div>`;
+  let html = `<div class="card"><div class="card-hdr">${grupo} <span class="sub">${exs.length} exercícios</span></div><div class="exercise-list">`;
   exs.forEach((e, i) => {
     html += `
     <div class="ex-block">
@@ -541,7 +724,7 @@ function renderExercicios(grupo) {
       </div>
     </div>`;
   });
-  html += '</div>';
+  html += '</div></div>';
   document.getElementById('ex-container').innerHTML = html;
 }
 
@@ -1846,7 +2029,12 @@ const ExerciseDemo = (() => {
       playing=false;stopLoop();playControl();phase=Math.min(.999999,Number(ev.target.value)/1000);paint();
     });
     document.addEventListener('visibilitychange',()=>{stopLoop();schedule();});
-    window.addEventListener('resize',()=>{if(selected)paint();});
+    const redraw = () => { if (selected) paint(); };
+    if ('ResizeObserver' in window) {
+      new ResizeObserver(redraw).observe(canvas.parentElement);
+    } else {
+      window.addEventListener('resize', redraw);
+    }
   }
   function open(name){
     if(!canvas)setup();
