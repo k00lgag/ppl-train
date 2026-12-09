@@ -1,0 +1,1886 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>PPL — António Rosa</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f5f5f5; --card: #fff; --border: #e0e0e0;
+    --muted: #888; --input-bg: #fafafa;
+    --green: #2d7a2d; --red: #c0392b;
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: #222; font-size: 15px; }
+
+  nav { background: #111; color: #fff; display: flex; position: sticky; top: 0; z-index: 100; }
+  nav button { flex: 1; padding: 14px 8px; background: none; border: none; color: #aaa; font-size: 13px; font-weight: 600; letter-spacing: .5px; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.active { color: #fff; border-bottom-color: #fff; }
+
+  section { display: none; padding: 12px; max-width: 500px; margin: 0 auto; }
+  section.active { display: block; }
+
+  .card { background: var(--card); border-radius: 10px; margin-bottom: 12px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+  .card-hdr { background: #111; color: #fff; padding: 10px 14px; font-size: 13px; font-weight: 700; letter-spacing: .5px; display: flex; justify-content: space-between; align-items: center; }
+  .card-hdr span.sub { font-weight: 400; color: #aaa; font-size: 11px; }
+  .card-body { padding: 12px 14px; }
+
+  .meta-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+  .meta-row.three { grid-template-columns: 1fr 1fr 1fr; }
+  .field label { display: block; font-size: 11px; color: var(--muted); margin-bottom: 3px; font-weight: 600; }
+  .field input, .field select { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 14px; background: var(--input-bg); color: #222; -webkit-appearance: none; }
+  .field input:focus, .field select:focus { outline: none; border-color: #111; }
+
+  /* GRUPO SELECTOR */
+  .grupo-scroll { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 12px; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .grupo-scroll::-webkit-scrollbar { display: none; }
+  .grupo-chip { flex-shrink: 0; padding: 8px 14px; border: 2px solid var(--border); border-radius: 20px; font-size: 12px; font-weight: 700; cursor: pointer; color: #555; white-space: nowrap; background: #fff; transition: all .15s; }
+  .grupo-chip.selected { border-color: #111; background: #111; color: #fff; }
+
+  /* EXERCISE ROWS */
+  .ex-block { border-bottom: 1px solid #f0f0f0; }
+  .ex-block:last-child { border-bottom: none; }
+  .ex-header { display: flex; align-items: center; gap: 8px; padding: 10px 12px; }
+  .ex-toggle { flex-shrink: 0; width: 44px; height: 26px; border-radius: 13px; background: #ddd; border: none; cursor: pointer; position: relative; transition: background .2s; }
+  .ex-toggle::after { content:''; position:absolute; top:3px; left:3px; width:20px; height:20px; border-radius:50%; background:#fff; transition: left .2s; box-shadow: 0 1px 3px rgba(0,0,0,.2); }
+  .ex-toggle.on { background: #111; }
+  .ex-toggle.on::after { left: 21px; }
+  .ex-title { flex: 1; min-width: 0; cursor: pointer; }
+  .ex-title strong { display: block; font-size: 13px; color: #222; }
+  .ex-title small { font-size: 11px; color: #aaa; }
+  .ex-badge { font-size: 11px; color: #aaa; white-space: nowrap; flex-shrink: 0; }
+  .ex-badge.has-data { color: var(--green); font-weight: 700; }
+  .info-btn { background: none; border: 1px solid #ddd; border-radius: 50%; width: 22px; height: 22px; font-size: 11px; cursor: pointer; color: #888; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+  .ex-body { display: none; padding: 0 12px 10px; }
+  .ex-body.open { display: block; }
+
+  .series-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 6px; }
+  .series-table th { text-align: center; padding: 4px 2px; color: var(--muted); font-size: 10px; font-weight: 600; border-bottom: 1px solid #eee; }
+  .series-table th:first-child { text-align: left; width: 24px; }
+  .series-table td { padding: 4px 2px; vertical-align: middle; }
+  .series-table td:first-child { text-align: center; font-size: 11px; color: #aaa; font-weight: 700; }
+  .series-table input { width: 100%; padding: 6px 4px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; background: var(--input-bg); text-align: center; -webkit-appearance: none; }
+  .series-table input:focus { outline: none; border-color: #111; }
+  .del-btn { background: none; border: none; color: #ccc; font-size: 16px; cursor: pointer; padding: 0 2px; line-height: 1; }
+  .del-btn:hover { color: var(--red); }
+  .add-serie-btn { width: 100%; padding: 7px; background: #f5f5f5; border: 1px dashed #ccc; border-radius: 7px; font-size: 12px; color: #888; cursor: pointer; margin-top: 2px; }
+  .add-serie-btn:hover { background: #eee; }
+
+  /* INFO MODAL */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; align-items: flex-end; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: #fff; border-radius: 16px 16px 0 0; padding: 20px 18px 32px; width: 100%; max-width: 500px; max-height: 80vh; overflow-y: auto; }
+  .modal-title { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+  .modal-sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+  .modal-row { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid #f0f0f0; font-size: 13px; }
+  .modal-row:last-of-type { border: none; }
+  .modal-row span:first-child { color: #666; }
+  .modal-row span:last-child { font-weight: 600; }
+  .modal-note { background: #f5f5f5; border-left: 3px solid #111; padding: 8px 10px; border-radius: 0 6px 6px 0; font-size: 12px; color: #444; margin-top: 12px; line-height: 1.5; }
+  .tag { padding: 4px 10px; border-radius: 20px; font-size: 11px; font-weight: 700; display: inline-block; }
+  .tag.p { background: #fff0f0; color: #c0392b; border: 1px solid #f5c6c6; }
+  .tag.s { background: #f0f4ff; color: #2c5fc4; border: 1px solid #c6d4f5; }
+  .modal-close { width: 100%; padding: 12px; background: #111; color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; margin-top: 16px; }
+
+  /* CALORIC BOX */
+  .cal-box { background: linear-gradient(135deg, #1a1a2e 0%, #111 100%); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; color: #fff; }
+  .cal-box-title { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: #888; margin-bottom: 10px; }
+  .cal-main { display: flex; align-items: baseline; gap: 6px; margin-bottom: 10px; }
+  .cal-num { font-size: 36px; font-weight: 800; }
+  .cal-unit { font-size: 14px; color: #aaa; }
+  .cal-breakdown { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  .cal-item { text-align: center; }
+  .cal-item .cv { font-size: 16px; font-weight: 700; }
+  .cal-item .cl { font-size: 10px; color: #777; margin-top: 2px; }
+  .cal-note { font-size: 11px; color: #666; margin-top: 10px; border-top: 1px solid #222; padding-top: 8px; }
+
+  textarea { width: 100%; padding: 8px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 13px; background: var(--input-bg); resize: none; height: 64px; font-family: inherit; }
+  textarea:focus { outline: none; border-color: #111; }
+
+  /* AVALIAÇÃO MODAL */
+  .aval-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 300; align-items: flex-end; justify-content: center; }
+  .aval-overlay.open { display: flex; }
+  .aval-modal { background: #fff; border-radius: 20px 20px 0 0; padding: 24px 20px 36px; width: 100%; max-width: 500px; }
+  .aval-modal h3 { font-size: 17px; font-weight: 800; margin-bottom: 4px; }
+  .aval-modal .aval-sub { font-size: 12px; color: #888; margin-bottom: 20px; }
+  .aval-section { margin-bottom: 18px; }
+  .aval-label { font-size: 11px; font-weight: 700; color: #666; letter-spacing: .5px; margin-bottom: 8px; }
+  /* estrelas */
+  .stars { display: flex; gap: 8px; }
+  .star { font-size: 28px; cursor: pointer; color: #ddd; transition: color .15s; user-select: none; }
+  .star.on { color: #f4c430; }
+  /* energia e pump — pill buttons */
+  .pill-row { display: flex; gap: 6px; }
+  .pill { flex: 1; padding: 10px 4px; border: 2px solid #e0e0e0; border-radius: 10px; text-align: center; font-size: 12px; font-weight: 700; color: #666; cursor: pointer; transition: all .15s; }
+  .pill.on { border-color: #111; background: #111; color: #fff; }
+  /* notas */
+  .aval-textarea { width: 100%; padding: 10px; border: 1px solid #e0e0e0; border-radius: 10px; font-size: 13px; font-family: inherit; resize: none; height: 70px; background: #fafafa; }
+  .aval-textarea:focus { outline: none; border-color: #111; }
+  /* botão guardar */
+  .aval-save { width: 100%; padding: 15px; background: #111; color: #fff; border: none; border-radius: 12px; font-size: 15px; font-weight: 800; cursor: pointer; letter-spacing: .3px; }
+  .aval-save:active { background: #333; }
+
+  /* Terminar treino btn */
+  .end-btn { width: 100%; padding: 14px; background: linear-gradient(135deg,#c0392b,#e74c3c); color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 800; cursor: pointer; margin-bottom: 10px; display: none; letter-spacing: .3px; }
+  .end-btn.visible { display: block; }
+
+  /* avaliação no histórico */
+  .aval-stars-small { color: #f4c430; letter-spacing: 1px; font-size: 13px; }
+
+  /* NUTRITION */
+  .meal-card { background: var(--card); border-radius: 10px; margin-bottom: 10px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.07); }
+  .meal-hdr { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+  .meal-num { background: #111; color: #fff; border-radius: 6px; width: 26px; height: 26px; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; flex-shrink: 0; }
+  .meal-hdr input { flex: 1; border: none; font-size: 14px; background: none; color: #222; padding: 0; min-width: 0; }
+  .meal-hdr input:focus { outline: none; }
+  .meal-hdr input.hora { width: 60px; flex: none; color: var(--muted); font-size: 13px; text-align: right; }
+  .macro-row { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; padding: 8px 12px; }
+  .macro-cell label { display: block; font-size: 10px; color: var(--muted); font-weight: 600; margin-bottom: 3px; }
+  .macro-cell input { width: 100%; padding: 7px 4px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; text-align: center; background: var(--input-bg); -webkit-appearance: none; }
+  .macro-cell input:focus { outline: none; border-color: #111; }
+
+  .totals { background: #111; color: #fff; border-radius: 10px; padding: 12px 14px; margin-bottom: 12px; }
+  .totals-title { font-size: 11px; font-weight: 700; letter-spacing: .5px; color: #aaa; margin-bottom: 8px; }
+  .totals-grid { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; }
+  .total-cell { text-align: center; }
+  .total-cell .val { font-size: 20px; font-weight: 700; }
+  .total-cell .lbl { font-size: 10px; color: #888; margin-top: 2px; }
+  .total-cell .bar { height: 3px; border-radius: 2px; margin-top: 4px; background: #333; }
+  .total-cell .bar-fill { height: 100%; border-radius: 2px; transition: width .3s; }
+  .kcal-fill { background: #fff; }
+  .prot-fill { background: #4fc3f7; }
+  .hc-fill   { background: #81c784; }
+  .gord-fill { background: #ffb74d; }
+
+  .supp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .supp-btn { padding: 10px 8px; border-radius: 8px; border: 2px solid var(--border); background: var(--input-bg); font-size: 12px; font-weight: 600; color: #555; cursor: pointer; text-align: center; user-select: none; }
+  .supp-btn.checked { border-color: var(--green); background: #e8f5e9; color: var(--green); }
+
+  .save-btn { width: 100%; padding: 14px; background: #111; color: #fff; border: none; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; margin-bottom: 20px; }
+  .save-btn:active { background: #333; }
+
+  .hist-entry { background: var(--card); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; font-size: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .hist-hdr { font-weight: 700; margin-bottom: 4px; display: flex; justify-content: space-between; }
+  .hist-del { color: #ccc; font-size: 16px; cursor: pointer; }
+  .hist-del:hover { color: var(--red); }
+  .empty-state { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 14px; }
+  #agua-bar { display: flex; gap: 4px; flex-wrap: wrap; padding: 2px 0 6px; }
+</style>
+</head>
+<body>
+
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title" id="modal-title"></div>
+    <div class="modal-sub" id="modal-sub"></div>
+    <div id="modal-rows"></div>
+    <div class="modal-note" id="modal-note"></div>
+    <button class="modal-close" onclick="closeModalBtn()">Fechar</button>
+  </div>
+</div>
+
+<!-- AVALIAÇÃO PÓS-TREINO -->
+<div class="aval-overlay" id="aval-overlay">
+  <div class="aval-modal">
+    <h3>🏁 Avaliação do Treino</h3>
+    <div class="aval-sub" id="aval-subtitle">Sessão de hoje</div>
+
+    <div class="aval-section">
+      <div class="aval-label">CLASSIFICAÇÃO GERAL</div>
+      <div class="stars" id="stars-row">
+        <span class="star" data-v="1" onclick="setStar(1)">★</span>
+        <span class="star" data-v="2" onclick="setStar(2)">★</span>
+        <span class="star" data-v="3" onclick="setStar(3)">★</span>
+        <span class="star" data-v="4" onclick="setStar(4)">★</span>
+        <span class="star" data-v="5" onclick="setStar(5)">★</span>
+      </div>
+    </div>
+
+    <div class="aval-section">
+      <div class="aval-label">ENERGIA DURANTE O TREINO</div>
+      <div class="pill-row">
+        <div class="pill" data-group="energia" data-v="Baixa" onclick="setPill(this,'energia')">Baixa</div>
+        <div class="pill" data-group="energia" data-v="Normal" onclick="setPill(this,'energia')">Normal</div>
+        <div class="pill" data-group="energia" data-v="Alta" onclick="setPill(this,'energia')">Alta</div>
+      </div>
+    </div>
+
+    <div class="aval-section">
+      <div class="aval-label">PUMP / FADIGA MUSCULAR</div>
+      <div class="pill-row">
+        <div class="pill" data-group="pump" data-v="Fraco" onclick="setPill(this,'pump')">Fraco</div>
+        <div class="pill" data-group="pump" data-v="Normal" onclick="setPill(this,'pump')">Normal</div>
+        <div class="pill" data-group="pump" data-v="Forte" onclick="setPill(this,'pump')">Forte</div>
+        <div class="pill" data-group="pump" data-v="Máximo" onclick="setPill(this,'pump')">Máximo</div>
+      </div>
+    </div>
+
+    <div class="aval-section">
+      <div class="aval-label">NOTAS (opcional)</div>
+      <textarea class="aval-textarea" id="aval-notas" placeholder="O que correu bem, o que correr mal, próximos ajustes…"></textarea>
+    </div>
+
+    <button class="aval-save" onclick="saveAvaliacao()">💾 Guardar Avaliação</button>
+  </div>
+</div>
+
+<nav>
+  <button class="active" onclick="showTab('treino',this)">TREINO</button>
+  <button onclick="showTab('nutricao',this)">NUTRIÇÃO</button>
+  <button onclick="showTab('historico',this)">HISTÓRICO</button>
+</nav>
+
+<!-- TREINO -->
+<section id="treino" class="active">
+  <div class="card" style="margin-top:12px">
+    <div class="card-hdr">Sessão</div>
+    <div class="card-body">
+      <div class="meta-row three">
+        <div class="field"><label>Data</label><input type="date" id="t-data"></div>
+        <div class="field"><label>Peso kg <span style="font-size:10px;color:#aaa">(partilhado)</span></label><input type="number" id="t-peso" placeholder="82.5" step="0.1" oninput="onPesoTreinoChange()"></div>
+        <div class="field"><label>SpO2 mín %</label><input type="number" id="t-spo2" placeholder="96" min="80" max="100"></div>
+      </div>
+      <div class="meta-row">
+        <div class="field"><label>Sono (h)</label><input type="number" id="t-sono" placeholder="7.5" step="0.5"></div>
+        <div class="field"><label>Energia (1–5)</label>
+          <select id="t-energia">
+            <option value="">—</option>
+            <option>1 — Muito baixa</option><option>2 — Baixa</option>
+            <option>3 — Normal</option><option>4 — Boa</option><option>5 — Excelente</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Grupo chips -->
+  <div class="grupo-scroll" id="grupo-scroll"></div>
+
+  <div id="ex-container"></div>
+
+  <div class="cal-box" id="cal-box" style="display:none">
+    <div class="cal-box-title">GASTO CALÓRICO ESTIMADO</div>
+    <div class="cal-main"><div class="cal-num" id="cal-total">—</div><div class="cal-unit">kcal</div></div>
+    <div class="cal-breakdown">
+      <div class="cal-item"><div class="cv" id="cal-vol">—</div><div class="cl">Volume kg·reps</div></div>
+      <div class="cal-item"><div class="cv" id="cal-dur">—</div><div class="cl">Duração est.</div></div>
+      <div class="cal-item"><div class="cv" id="cal-mets">—</div><div class="cl">MET médio</div></div>
+    </div>
+    <div class="cal-note" id="cal-note"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-hdr">Notas</div>
+    <div class="card-body"><textarea id="t-notas" placeholder="Sensações, progressões, ajustes…"></textarea></div>
+  </div>
+  <button class="end-btn" id="end-btn" onclick="openAvaliacao()">🏁 Terminar Treino</button>
+  <button class="save-btn" onclick="saveTreino()">💾 Guardar Sessão</button>
+</section>
+
+<!-- NUTRIÇÃO -->
+<section id="nutricao">
+  <div class="card" style="margin-top:12px">
+    <div class="card-hdr">Dia</div>
+    <div class="card-body">
+      <div class="meta-row">
+        <div class="field"><label>Data</label><input type="date" id="n-data" oninput="syncPesoNutricao()"></div>
+        <div class="field"><label>Tipo</label><select id="n-tipo"><option>Dia treino</option><option>Descanso</option></select></div>
+      </div>
+      <div class="meta-row">
+        <div class="field"><label>Peso kg <span style="font-size:10px;color:#aaa">(partilhado)</span></label><input type="number" id="n-peso" placeholder="82.5" step="0.1" oninput="syncPesoTreino()"></div>
+        <div class="field"><label>Água (copos 250 ml)</label><input type="number" id="n-agua" placeholder="8" min="0" max="20" oninput="renderAgua(+this.value||0)"></div>
+      </div>
+      <div id="agua-bar"></div>
+    </div>
+  </div>
+  <div class="totals">
+    <div class="totals-title">TOTAIS DO DIA</div>
+    <div class="totals-grid">
+      <div class="total-cell"><div class="val" id="tot-kcal">0</div><div class="lbl">kcal / 2300</div><div class="bar"><div class="bar-fill kcal-fill" id="bar-kcal" style="width:0%"></div></div></div>
+      <div class="total-cell"><div class="val" id="tot-prot">0</div><div class="lbl">prot / 200g</div><div class="bar"><div class="bar-fill prot-fill" id="bar-prot" style="width:0%"></div></div></div>
+      <div class="total-cell"><div class="val" id="tot-hc">0</div><div class="lbl">HC / 215g</div><div class="bar"><div class="bar-fill hc-fill" id="bar-hc" style="width:0%"></div></div></div>
+      <div class="total-cell"><div class="val" id="tot-gord">0</div><div class="lbl">gord / 64g</div><div class="bar"><div class="bar-fill gord-fill" id="bar-gord" style="width:0%"></div></div></div>
+    </div>
+  </div>
+  <div id="meals-container"></div>
+  <div class="card">
+    <div class="card-hdr">Suplementos</div>
+    <div class="card-body">
+      <div class="supp-grid">
+        <div class="supp-btn" onclick="this.classList.toggle('checked')">Electrólitos</div>
+        <div class="supp-btn" onclick="this.classList.toggle('checked')">Whey</div>
+        <div class="supp-btn" onclick="this.classList.toggle('checked')">Colagénio + Vit C</div>
+        <div class="supp-btn" onclick="this.classList.toggle('checked')">Magnésio</div>
+        <div class="supp-btn" onclick="this.classList.toggle('checked')">Mel pré-treino</div>
+        <div class="supp-btn" onclick="this.classList.toggle('checked')">Creatina</div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-hdr">Notas</div>
+    <div class="card-body"><textarea id="n-notas" placeholder="Saciedade, energia, bem-estar…"></textarea></div>
+  </div>
+  <button class="save-btn" onclick="saveNutricao()">💾 Guardar Dia</button>
+</section>
+
+<!-- HISTÓRICO -->
+<section id="historico">
+  <div style="margin-top:12px" id="hist-container"></div>
+</section>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════
+// GRUPOS MUSCULARES — cada exercício tem grupo, método, reps, RIR, nota
+// ═══════════════════════════════════════════════════════════════════════
+const GRUPOS = [
+  'Peito','Ombros','Costas','Trapézios','Quadriceps','Posterior/Glúteo','Gémeos','Adutores','Bíceps','Tríceps','Antebraços','Abdominais'
+];
+
+// MET por grupo (esforço cardiovascular estimado)
+const MET_GRUPO = {
+  'Peito':5.5,'Ombros':5.0,'Costas':5.0,'Trapézios':4.5,
+  'Quadriceps':6.5,'Posterior/Glúteo':6.0,'Gémeos':4.5,'Adutores':4.5,
+  'Bíceps':4.5,'Tríceps':4.5,'Antebraços':3.5,'Abdominais':4.0
+};
+
+const EX = {
+  'Peito': [
+    { nome:'Wide Chest Press (máquina)',  metodo:'3-7 / CS',      reps:'6–10',  rir:'0–1', nota:'Escápulas retraídas e deprimidas durante todo o movimento. Pega larga ligeiramente acima da largura dos ombros. Descer até sentir alongamento completo no peito, sem bater. BFR opcional na última série.' },
+    { nome:'Press Inclinado Máquina',      metodo:'3-7',           reps:'8–12',  rir:'0–1', nota:'Inclinação 30–45°. Foca na porção clavicular (superior) do peito. Cotovelos ligeiramente abaixo da linha dos ombros. Pausa de 1 s no ponto de maior alongamento.' },
+    { nome:'Fly Cabo / Peck Deck',         metodo:'Dropset',       reps:'12–15', rir:'0–1', nota:'Contração máxima no centro do peito — segura 1–2 s. Na falha, reduz carga 25% imediatamente. BFR na última série. Cotovelos ligeiramente flectidos, fixos.' },
+    { nome:'Fly / Cabo Cruz (inferior)',   metodo:'CS / Dropset',  reps:'12–15', rir:'0–1', nota:'Porção esternal e inferior do peito. Cruzar as mãos no centro para contração máxima. CS: pausa 10 s entre reps. BFR na última série.' },
+  ],
+  'Ombros': [
+    { nome:'Press Ombros Halteres',        metodo:'CS',               reps:'10–15', rir:'0–1', nota:'Cluster Set: pausa de 10–15 s entre cada rep. Permite carga mais pesada. Não hiper-estender a coluna no topo. Cotovelos a ~90° na posição baixa.' },
+    { nome:'Elevações Laterais Cabo',      metodo:'Dropset · unilat.',reps:'15–20', rir:'0–1', nota:'Sempre braço esquerdo 1.º. Cabo na anca contrária, ligeiro tronco inclinado. Subir até linha dos ombros. BFR na última série. Excêntrico 2–3 s.' },
+    { nome:'Elevações Laterais Máquina',   metodo:'Dropset',          reps:'15–20', rir:'0–1', nota:'Isolamento mais limpo do deltóide medial. BFR na última série. Dropset: reduzir 2 pinos na falha.' },
+    { nome:'Elevações Frontais',           metodo:'Normal',           reps:'12–15', rir:'0–1', nota:'Deltóide anterior. Halteres ou disco. Subir até altura dos olhos, sem embalo. Excêntrico controlado 2–3 s.' },
+    { nome:'Face Pull Cabo',               metodo:'Normal',           reps:'15–20', rir:'0–1', nota:'Rotação externa: puxar para a testa, cotovelos acima dos ombros. Essencial para saúde do manguito rotador e deltóide posterior. Corda em Y no final.' },
+  ],
+  'Costas': [
+    { nome:'Pulley / Lat Pulldown (pega larga)',  metodo:'3-7',              reps:'8–12',  rir:'0–1', nota:'Pega larga. Escápula desce e retrai antes de dobrar os cotovelos. Puxar até queixo/clavícula. Excêntrico 2–3 s. Não usar momentum.' },
+    { nome:'Pulley Pega Neutra / Fechada',        metodo:'3-7',              reps:'8–12',  rir:'0–1', nota:'Pega neutra fecha o ângulo de puxada — mais bícep e rombóides. Mesma técnica escapular. Variar entre pega fechada e neutra afastada.' },
+    { nome:'Remada Unilateral Máquina',           metodo:'CS / Exc. esq.1.º',reps:'8–12',  rir:'0–1', nota:'Excêntrico de 4 s + pausa de 2 s no alongamento. Sempre braço esquerdo primeiro. Foca na retração escapular completa. Pega neutra.' },
+    { nome:'Remada Bilateral Máquina',            metodo:'CS / Excêntrico',  reps:'8–12',  rir:'0–1', nota:'Excêntrico lento 3–4 s. Não deixar as omoplatas "fugir" no ponto de maior alongamento. Pausa 1 s na contração.' },
+    { nome:'Remada Baixa Cabo',                   metodo:'Dropset',          reps:'10–15', rir:'0–1', nota:'Pega neutra. Cotovelos junto ao corpo, puxar para o umbigo. Peito para a frente. Pausa 1 s na contração.' },
+    { nome:'Pullover Máquina / Cabo',             metodo:'Normal',           reps:'12–15', rir:'0–1', nota:'Serrato anterior + grande dorsal. Braços semi-estendidos. Foca no grande dorsal no alongamento. Não usar ombros no movimento.' },
+  ],
+  'Trapézios': [
+    { nome:'Trapézio Shrug (halteres/barra)', metodo:'Normal',  reps:'15–20', rir:'0–1', nota:'Sem rotação dos ombros — só elevação vertical. Pausa 1 s no topo. Halteres ou barra. Excêntrico lento.' },
+  ],
+  'Quadriceps': [
+    { nome:'Hack Squat',               metodo:'3-7 × 3',       reps:'6–12',  rir:'0–1', nota:'Amplitude máxima. Joelhos alinhados com os dedos. Excêntrico 3 s. Progressão de carga semanal é o objectivo principal.' },
+    { nome:'SuperSquat / V-Squat',     metodo:'3-7 × 3',       reps:'6–12',  rir:'0–1', nota:'Variante da máquina V-Squat em modo agachamento. Amplitude máxima. Excêntrico 3 s.' },
+    { nome:'Agachamento Reverso',      metodo:'Normal',         reps:'10–15', rir:'0–1', nota:'Pés na plataforma com calcanhares elevados ou posição invertida. Foca no vasto lateral e medial. Joelhos para a frente.' },
+    { nome:'Pendulum Squat',           metodo:'3-7 / CS',       reps:'8–15',  rir:'0–1', nota:'Amplitude máxima — rabo o mais perto dos calcanhares possível. O ângulo desta máquina é único para o rectus femoris.' },
+    { nome:'Belt Squat',               metodo:'Normal',         reps:'10–15', rir:'0–1', nota:'Sem carga axial na coluna. Excelente para volume de quadricep com menor fadiga do SNC. Amplitude máxima.' },
+    { nome:'Leg Press Horizontal',     metodo:'Dropset',        reps:'15–20', rir:'1',   nota:'Pés altos e afastados para activar mais os glúteos. 1 RIR mínimo sempre — sem trava sem spotter. Dropset: reduz 2 pinos na falha.' },
+    { nome:'Extensora (bilateral)',     metodo:'Dropset',        reps:'15–20', rir:'0–1', nota:'Extensão completa com contração de 1 s no topo. Dropset na falha.' },
+    { nome:'Extensora Unilateral',      metodo:'Dropset · BFR',  reps:'15–20', rir:'0–1', nota:'Perna mais fraca 1.ª. BFR na última série. Corrigir eventual assimetria.' },
+  ],
+  'Posterior/Glúteo': [
+    { nome:'Stiff V-Squat',            metodo:'3-7 × 3 · BFR', reps:'12–20', rir:'0–1', nota:'Hip hinge com ligeira flexão do joelho. Cadeia posterior: isquiotibiais e glúteo. Descer até sentir alongamento profundo dos isquios. BFR na última série.' },
+    { nome:'Hip Thrust (Smith)',        metodo:'3-7 / CS',      reps:'10–15', rir:'0–1', nota:'Retroversão pélvica no topo — NUNCA hiperextensão lombar. Queixo ao peito. Pausa 1–2 s no topo com contração glútea máxima.' },
+    { nome:'Búlgaro (Smith)',           metodo:'Normal',         reps:'10–15', rir:'0–1', nota:'Pé traseiro elevado. Step largo à frente para focar no glúteo. Descer até a coxa ficar paralela ao chão.' },
+    { nome:'Flexora (bilateral)',       metodo:'Dropset',        reps:'12–15', rir:'0–1', nota:'Cadeira deitada preferível. Amplitude completa — deixar o tendão alongar no topo.' },
+    { nome:'Flexora Unilateral',        metodo:'Dropset · BFR',  reps:'12–15', rir:'0–1', nota:'Perna mais fraca 1.ª. Amplitude completa. BFR na última série.' },
+  ],
+  'Gémeos': [
+    { nome:'Gémeos Máquina (sentado/em pé)', metodo:'3-7 · BFR', reps:'15–20', rir:'0–1', nota:'Amplitude total: calcanhares abaixo da plataforma no fundo. Pausa 1 s no topo. Excêntrico 3 s. BFR na última série.' },
+  ],
+  'Adutores': [
+    { nome:'Adutora em Pé (cabo)',         metodo:'Normal',   reps:'15–20', rir:'0–1', nota:'Cabo no tornozelo. Adução da perna em extensão. Equilíbrio no apoio — pode usar suporte. Excêntrico controlado.' },
+    { nome:'Adutora Sentado (máquina)',    metodo:'Dropset',  reps:'15–20', rir:'0–1', nota:'Amplitude máxima. Pausa 1–2 s na posição de maior adução. Dropset na falha. Trabalha adutor longo e magno.' },
+  ],
+  'Bíceps': [
+    { nome:'Curl Halteres Alternado',       metodo:'3-7 × 3 · BFR · esq.1.º', reps:'3→7',   rir:'0–1', nota:'Supinação completa no topo. Sempre esquerdo 1.º. Sem embalo — tronco fixo. BFR no último set.' },
+    { nome:'Curl Martelo Unilateral',       metodo:'Dropset · BFR · esq.1.º',  reps:'10–15', rir:'0–1', nota:'Pega neutra: foca no braquial e braquiorradial. Corrigir assimetria esq < dir. BFR no último set.' },
+    { nome:'Curl Concentrado / Máquina',   metodo:'3-7 × 3 · BFR · esq.1.º',  reps:'3→7',   rir:'0–1', nota:'Isolamento total do bícep. Foco especial no bícep esquerdo para corrigir assimetria neural. BFR no último set.' },
+    { nome:'Curl Barra EZ',                metodo:'Dropset · BFR',             reps:'10–15', rir:'0–1', nota:'Pega semi-supinada reduz stress no punho. Dropset: reduzir 2 discos na falha. BFR no último set.' },
+  ],
+  'Tríceps': [
+    { nome:'Trícep Pressdown (cabo)',       metodo:'3-7 × 3 rounds',  reps:'3→7',   rir:'0–1', nota:'Cotovelos colados ao tronco, fixos. Extensão completa no fundo, 1 s contração. Pega em pronação. BFR no último set.' },
+    { nome:'Trícep Vertical Cabo (overhead)',metodo:'Dropset',         reps:'10–15', rir:'0–1', nota:'Cabeça longa (overhead): braços atrás da cabeça, cotovelos apontados ao tecto. Foca no alongamento máximo. Dropset na falha.' },
+    { nome:'Trícep Máquina',               metodo:'3-7 × 3 rounds',  reps:'3→7',   rir:'0–1', nota:'Estabilidade maior que cabo — permite mais carga. BFR no último set. Extensão completa em cada rep.' },
+    { nome:'Dips / Ext. Testa Cabo',       metodo:'Normal',           reps:'10–15', rir:'0–1', nota:'Dips: tronco vertical para focar no trícep. Ext. testa: cotovelos fixos, barra EZ, excêntrico lento.' },
+  ],
+  'Antebraços': [
+    { nome:'Curl Pulso (antebraço)',        metodo:'3-7 · esq.1.º',    reps:'15–20', rir:'0–1', nota:'Antebraço apoiado no banco, pega supinada. Amplitude completa: deixar haltere descer até pontas dos dedos.' },
+    { nome:'Extensão Pulso (antebraço)',    metodo:'Normal · esq.1.º',  reps:'15–20', rir:'0–1', nota:'Pega pronada. Antagonista do curl pulso — essencial para equilíbrio e saúde do cotovelo. Carga leve, amplitude total.' },
+    { nome:"Farmer's Carry / Pinça",        metodo:'Isométrico · 30 s', reps:'30 s',  rir:'—',   nota:'Preensão e antebraço distal. Halteres pesados ou barra. Andar ou segurar isometricamente.' },
+  ],
+  'Abdominais': [
+    { nome:'Crunch Máquina / Cabo',        metodo:'3-7',       reps:'15–20', rir:'0–1', nota:'Flexão lombar completa: o movimento começa na coluna, não nos quadris. Contração de 2 s no ponto máximo. Sem usar momentum.' },
+    { nome:'Leg Raise (paralelas)',         metodo:'Dropset',   reps:'12–15', rir:'0–1', nota:'Retroversão pélvica no topo — não balancear. Na falha, fazer knee raise (dropset de amplitude).' },
+    { nome:'Ab Wheel Rollout',             metodo:'CS',         reps:'10–12', rir:'0–1', nota:'Cluster Set: pausa 10 s entre reps. Manter coluna neutra. Começar com amplitude parcial se necessário.' },
+    { nome:'Prancha Frontal',              metodo:'Isométrico', reps:'30–60s',rir:'—',   nota:'Corpo alinhado — não levantar o rabo. Contracção activa do abdómen. Respiração controlada.' },
+    { nome:'Cabo Rotacional (Pallof Press)',metodo:'Normal',    reps:'12–15', rir:'0–1', nota:'Anti-rotação: resistir à rotação do cabo. Cabo ao nível do peito, afastar e aproximar. Bilateral.' },
+    { nome:'Crunch Lateral Cabo',          metodo:'Dropset',   reps:'15–20', rir:'0–1', nota:'Flexão lateral da coluna. Cabo na mão do lado oposto. Corrigir assimetria esq/dir.' },
+    { nome:'Prancha Lateral',             metodo:'Isométrico', reps:'30–45s',rir:'—',   nota:'Foco no oblíquo. Anca elevada — não deixar ceder. Fazer dos dois lados.' },
+    { nome:'Russian Twist',               metodo:'Normal',     reps:'20–30', rir:'0–1', nota:'Com peso (anilha ou haltere). Pés elevados para dificuldade extra. Rotação controlada.' },
+    { nome:'Woodchop Cabo',               metodo:'CS',         reps:'12–15', rir:'0–1', nota:'Alta para baixa (ou baixa para alta). Padrão diagonal: oblíquos + serrato + core completo.' },
+  ],
+};
+
+const MIN_PER_SET = 2.5;
+let currentGrupo = GRUPOS[0];
+let avalState = { stars: 0, energia: '', pump: '', notas: '' };
+let pendingTreinoEntry = null; // treino saved before avaliação
+
+// ═══════════════════════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', () => {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('t-data').value = today;
+  document.getElementById('n-data').value = today;
+  renderGrupoChips();
+  renderExercicios(currentGrupo);
+  renderMeals();
+  renderAgua(0);
+  renderHistorico();
+});
+
+// ═══════════════════════════════════════════════════════════════════════
+// TABS
+// ═══════════════════════════════════════════════════════════════════════
+function showTab(id, btn) {
+  document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'historico') renderHistorico();
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// GRUPO CHIPS
+// ═══════════════════════════════════════════════════════════════════════
+function renderGrupoChips() {
+  const container = document.getElementById('grupo-scroll');
+  container.innerHTML = GRUPOS.map((g, i) =>
+    `<div class="grupo-chip${i===0?' selected':''}" onclick="selectGrupo(this,'${g}')">${g}</div>`
+  ).join('');
+}
+
+function selectGrupo(el, nome) {
+  document.querySelectorAll('.grupo-chip').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+  currentGrupo = nome;
+  renderExercicios(nome);
+  document.getElementById('cal-box').style.display = 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// EXERCÍCIOS
+// ═══════════════════════════════════════════════════════════════════════
+function renderExercicios(grupo) {
+  const exs = EX[grupo] || [];
+  let html = `<div class="card"><div class="card-hdr">${grupo} <span class="sub">${exs.length} exercícios</span></div>`;
+  exs.forEach((e, i) => {
+    html += `
+    <div class="ex-block">
+      <div class="ex-header">
+        <button class="ex-toggle" id="tog-${i}" onclick="toggleActive(${i})"></button>
+        <div class="ex-title" onclick="toggleActive(${i})">
+          <strong>${e.nome}</strong>
+          <small>${e.metodo} · ${e.reps} · RIR ${e.rir}</small>
+        </div>
+        <span class="ex-badge" id="badge-${i}"></span>
+        <button class="info-btn" onclick="showInfo(${i})">i</button>
+      </div>
+      <div class="ex-body" id="exbody-${i}">
+        <table class="series-table">
+          <thead><tr><th>S</th><th>kg</th><th>Reps</th><th>RIR</th><th></th></tr></thead>
+          <tbody id="serbody-${i}"></tbody>
+        </table>
+        <button class="add-serie-btn" onclick="addSerie(${i})">+ Adicionar série</button>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  document.getElementById('ex-container').innerHTML = html;
+}
+
+function toggleActive(i) {
+  const tog  = document.getElementById(`tog-${i}`);
+  const body = document.getElementById(`exbody-${i}`);
+  const isOn = tog.classList.toggle('on');
+  if (isOn) {
+    body.classList.add('open');
+    const tbody = document.getElementById(`serbody-${i}`);
+    if (tbody && tbody.rows.length === 0) addSerie(i, true);
+  } else {
+    body.classList.remove('open');
+  }
+  updateBadge(i);
+  calcCalorias();
+  updateEndBtn();
+}
+
+function addSerie(exIdx, silent) {
+  const tbody = document.getElementById(`serbody-${exIdx}`);
+  if (!tbody) return;
+  const s = tbody.rows.length + 1;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td>${s}</td>
+    <td><input type="number" placeholder="kg" step="0.5" min="0" oninput="onSerieInput(${exIdx})"></td>
+    <td><input type="text" placeholder="reps" oninput="onSerieInput(${exIdx})"></td>
+    <td><input type="number" placeholder="—" min="0" max="4"></td>
+    <td><button class="del-btn" onclick="delSerie(this,${exIdx})">×</button></td>`;
+  tbody.appendChild(tr);
+  if (!silent) onSerieInput(exIdx);
+}
+
+function delSerie(btn, exIdx) {
+  const tbody = document.getElementById(`serbody-${exIdx}`);
+  btn.closest('tr').remove();
+  [...tbody.rows].forEach((r, i) => r.cells[0].textContent = i + 1);
+  onSerieInput(exIdx);
+}
+
+function onSerieInput(exIdx) { updateBadge(exIdx); calcCalorias(); }
+
+function updateBadge(exIdx) {
+  const tog   = document.getElementById(`tog-${exIdx}`);
+  const badge = document.getElementById(`badge-${exIdx}`);
+  const tbody = document.getElementById(`serbody-${exIdx}`);
+  if (!badge) return;
+  if (!tog || !tog.classList.contains('on')) { badge.textContent = ''; badge.className = 'ex-badge'; return; }
+  let kgs = [], filled = 0;
+  if (tbody) [...tbody.rows].forEach(r => {
+    const kg  = parseFloat(r.cells[1].querySelector('input').value);
+    const rep = r.cells[2].querySelector('input').value.trim();
+    if (kg > 0 || rep) { filled++; if (kg > 0) kgs.push(kg); }
+  });
+  if (filled === 0) { badge.textContent = '✓'; badge.className = 'ex-badge'; }
+  else {
+    const maxKg = kgs.length ? Math.max(...kgs) : '';
+    badge.textContent = `${filled}s${maxKg ? ' · ' + maxKg + 'kg' : ''}`;
+    badge.className = 'ex-badge has-data';
+  }
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// ANIMAÇÕES SVG — sistema de figuras vectoriais por padrão de movimento
+// ═══════════════════════════════════════════════════════════════════════
+
+// Tags musculares por exercício
+const MUSCLES = {
+  // Peito
+  'Wide Chest Press (máquina)':    { p:['Peitoral maior','Trícep'],         s:['Deltóide ant.','Serrato'] },
+  'Press Inclinado Máquina':       { p:['Peitoral clavicular','Trícep'],     s:['Deltóide ant.'] },
+  'Fly Cabo / Peck Deck':          { p:['Peitoral maior'],                   s:['Bicep braquial','Coracobraquial'] },
+  'Fly / Cabo Cruz (inferior)':    { p:['Peitoral esternal'],                s:['Bicep braquial'] },
+  // Ombros
+  'Press Ombros Halteres':         { p:['Deltóide medial','Trícep'],         s:['Deltóide ant.','Trapézio sup.'] },
+  'Elevações Laterais Cabo':       { p:['Deltóide medial'],                  s:['Supraspinatus','Trapézio'] },
+  'Elevações Laterais Máquina':    { p:['Deltóide medial'],                  s:['Supraspinatus'] },
+  'Elevações Frontais':            { p:['Deltóide ant.'],                    s:['Peitoral sup.','Trapézio'] },
+  'Face Pull Cabo':                { p:['Deltóide post.','Manguito rot.'],   s:['Rombóides','Trapézio med.'] },
+  // Costas
+  'Pulley / Lat Pulldown (pega larga)': { p:['Grande dorsal','Bícep'],      s:['Rombóides','Teres maior'] },
+  'Pulley Pega Neutra / Fechada':  { p:['Grande dorsal','Rombóides'],        s:['Bícep','Braquial'] },
+  'Remada Unilateral Máquina':     { p:['Grande dorsal','Rombóides'],        s:['Bícep','Eretores'] },
+  'Remada Bilateral Máquina':      { p:['Grande dorsal','Rombóides'],        s:['Trapézio med.','Bícep'] },
+  'Remada Baixa Cabo':             { p:['Grande dorsal','Rombóides'],        s:['Bícep','Eretores'] },
+  'Pullover Máquina / Cabo':       { p:['Grande dorsal','Serrato'],          s:['Peitoral','Trícep longa'] },
+  // Trapézios
+  'Trapézio Shrug (halteres/barra)': { p:['Trapézio sup./med.'],            s:['Levantador escápula','Rombóides'] },
+  // Quadriceps
+  'Hack Squat':                    { p:['Quadriceps','Glúteo'],              s:['Isquiotibiais','Gémeos'] },
+  'SuperSquat / V-Squat':          { p:['Quadriceps','Glúteo'],              s:['Isquiotibiais'] },
+  'Agachamento Reverso':           { p:['Quadriceps (vasto lat./med.)'],     s:['Glúteo','Isquiotibiais'] },
+  'Pendulum Squat':                { p:['Quadriceps','Rectus femoris'],      s:['Glúteo','Gémeos'] },
+  'Belt Squat':                    { p:['Quadriceps','Glúteo'],              s:['Isquiotibiais','Gémeos'] },
+  'Leg Press Horizontal':          { p:['Quadriceps','Glúteo'],              s:['Isquiotibiais','Gémeos'] },
+  'Extensora (bilateral)':         { p:['Quadriceps (isolado)'],             s:['Rectus femoris'] },
+  'Extensora Unilateral':          { p:['Quadriceps (unilateral)'],          s:['Rectus femoris'] },
+  // Posterior
+  'Stiff V-Squat':                 { p:['Isquiotibiais','Glúteo'],           s:['Eretores','Gémeos'] },
+  'Hip Thrust (Smith)':            { p:['Glúteo máximo'],                    s:['Isquiotibiais','Core'] },
+  'Búlgaro (Smith)':               { p:['Glúteo máximo','Quadriceps'],       s:['Isquiotibiais','Core'] },
+  'Flexora (bilateral)':           { p:['Isquiotibiais'],                    s:['Gémeos','Popliteus'] },
+  'Flexora Unilateral':            { p:['Isquiotibiais (unilateral)'],       s:['Gémeos'] },
+  // Gémeos
+  'Gémeos Máquina (sentado/em pé)':{ p:['Gastrocnémio','Sóleo'],            s:['Tibial posterior'] },
+  // Adutores
+  'Adutora em Pé (cabo)':          { p:['Adutor longo/magno'],               s:['Pectíneo','Grácil'] },
+  'Adutora Sentado (máquina)':     { p:['Adutor longo/magno/breve'],         s:['Pectíneo','Grácil'] },
+  // Bíceps
+  'Curl Halteres Alternado':       { p:['Bicep braquial','Braquial'],        s:['Braquiorradial','Deltóide ant.'] },
+  'Curl Martelo Unilateral':       { p:['Braquial','Braquiorradial'],        s:['Bicep braquial'] },
+  'Curl Concentrado / Máquina':    { p:['Bicep braquial (isolado)'],         s:['Braquial'] },
+  'Curl Barra EZ':                 { p:['Bicep braquial','Braquial'],        s:['Braquiorradial'] },
+  // Tríceps
+  'Trícep Pressdown (cabo)':       { p:['Trícep (cabeça lateral/medial)'],  s:['Ancóneo'] },
+  'Trícep Vertical Cabo (overhead)':{ p:['Trícep (cabeça longa)'],          s:['Ancóneo'] },
+  'Trícep Máquina':                { p:['Trícep (3 cabeças)'],              s:['Ancóneo'] },
+  'Dips / Ext. Testa Cabo':        { p:['Trícep','Peitoral (dips)'],        s:['Deltóide ant.'] },
+  // Antebraços
+  'Curl Pulso (antebraço)':        { p:['Flexores do carpo'],                s:['Braquiorradial'] },
+  'Extensão Pulso (antebraço)':    { p:['Extensores do carpo'],              s:['Ancóneo'] },
+  "Farmer's Carry / Pinça":        { p:['Flexores dedos','Antebraço'],       s:['Trapézio','Core'] },
+  // Abdominais
+  'Crunch Máquina / Cabo':         { p:['Rectus abdominis'],                 s:['Oblíquos'] },
+  'Leg Raise (paralelas)':         { p:['Rectus abdominis inf.','Flexores coxa'], s:['Oblíquos'] },
+  'Ab Wheel Rollout':              { p:['Rectus abdominis','Serrato'],       s:['Latissimus','Deltóide'] },
+  'Prancha Frontal':               { p:['Transverso abdominal','Core'],      s:['Eretores','Glúteo'] },
+  'Cabo Rotacional (Pallof Press)':{ p:['Oblíquos','Core'],                  s:['Rectus abdominis'] },
+  'Crunch Lateral Cabo':           { p:['Oblíquo externo/interno'],          s:['Quadrado lombar'] },
+  'Prancha Lateral':               { p:['Oblíquos','Quadrado lombar'],       s:['Gluteus medius'] },
+  'Russian Twist':                 { p:['Oblíquos'],                         s:['Rectus abdominis','Flexores coxa'] },
+  'Woodchop Cabo':                 { p:['Oblíquos','Serrato'],               s:['Latissimus','Core'] },
+};
+
+// Padrão de movimento por exercício
+function getMovPattern(grupo, nome) {
+  if (['Curl Halteres Alternado','Curl Martelo Unilateral','Curl Concentrado / Máquina','Curl Barra EZ','Curl Pulso (antebraço)','Extensão Pulso (antebraço)'].includes(nome)) return 'curl';
+  if (['Wide Chest Press (máquina)','Press Inclinado Máquina','Press Ombros Halteres','Trícep Pressdown (cabo)','Trícep Máquina','Dips / Ext. Testa Cabo','Trícep Vertical Cabo (overhead)'].includes(nome)) return 'press';
+  if (['Pulley / Lat Pulldown (pega larga)','Pulley Pega Neutra / Fechada','Pullover Máquina / Cabo'].includes(nome)) return 'pulldown';
+  if (['Remada Unilateral Máquina','Remada Bilateral Máquina','Remada Baixa Cabo','Face Pull Cabo'].includes(nome)) return 'row';
+  if (['Elevações Laterais Cabo','Elevações Laterais Máquina','Elevações Frontais'].includes(nome)) return 'lateral_raise';
+  if (['Hack Squat','SuperSquat / V-Squat','Pendulum Squat','Belt Squat','Agachamento Reverso','Búlgaro (Smith)'].includes(nome)) return 'squat';
+  if (['Leg Press Horizontal'].includes(nome)) return 'leg_press';
+  if (['Extensora (bilateral)','Extensora Unilateral'].includes(nome)) return 'leg_ext';
+  if (['Flexora (bilateral)','Flexora Unilateral'].includes(nome)) return 'leg_curl';
+  if (['Stiff V-Squat','Hip Thrust (Smith)'].includes(nome)) return 'hinge';
+  if (['Gémeos Máquina (sentado/em pé)'].includes(nome)) return 'calf_raise';
+  if (['Adutora em Pé (cabo)','Adutora Sentado (máquina)'].includes(nome)) return 'adductor';
+  if (['Trapézio Shrug (halteres/barra)',"Farmer's Carry / Pinça"].includes(nome)) return 'shrug';
+  if (['Fly Cabo / Peck Deck','Fly / Cabo Cruz (inferior)'].includes(nome)) return 'fly';
+  if (['Crunch Máquina / Cabo','Leg Raise (paralelas)','Ab Wheel Rollout','Russian Twist','Crunch Lateral Cabo','Woodchop Cabo'].includes(nome)) return 'crunch';
+  if (['Prancha Frontal','Prancha Lateral','Cabo Rotacional (Pallof Press)'].includes(nome)) return 'plank';
+  return 'generic';
+}
+
+// SVG defs partilhados (gradientes, filtros)
+const SVG_DEFS = `<defs>
+  <radialGradient id="skin" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#f5c9a0"/><stop offset="100%" stop-color="#d4956a"/></radialGradient>
+  <radialGradient id="skinD" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#e8b48c"/><stop offset="100%" stop-color="#c07a4a"/></radialGradient>
+  <radialGradient id="muscle" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e74c3c"/><stop offset="100%" stop-color="#922b21"/></radialGradient>
+  <filter id="sh"><feDropShadow dx="1" dy="1" stdDeviation="1.5" flood-opacity="0.15"/></filter>
+</defs>`;
+
+// Figura base (torso+cabeça+pernas) partilhada por todos os padrões
+function baseFigure(opts = {}) {
+  const { showLegs = true, legFlex = 0, seated = false } = opts;
+  // legFlex: 0 = pé direito, 90 = joelhos a 90°
+  const lf = Math.min(90, Math.max(0, legFlex));
+  const kx = seated ? 10 : 0;
+  return `
+  <!-- Pernas -->
+  ${showLegs ? `
+  <rect x="61" y="${seated?148:168}" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)" transform="rotate(${lf*0.6},71,${seated?148:168})"/>
+  <rect x="83" y="${seated?148:168}" width="20" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)" transform="rotate(${-lf*0.6},93,${seated?148:168})"/>
+  <rect x="62" y="${seated?195:215}" width="17" height="38" rx="7" fill="#2a2a2a"/>
+  <rect x="84" y="${seated?195:215}" width="17" height="38" rx="7" fill="#222"/>
+  <ellipse cx="70" cy="${seated?233:252}" rx="13" ry="6" fill="#222"/>
+  <ellipse cx="92" cy="${seated?233:252}" rx="13" ry="6" fill="#1a1a1a"/>
+  ` : ''}
+  <!-- Calções/cintura -->
+  <rect x="54" y="${seated?138:158}" width="56" height="20" rx="8" fill="#1a1a2e"/>
+  <ellipse cx="82" cy="${seated?138:158}" rx="27" ry="8" fill="#1a1a2e"/>
+  <!-- Torso -->
+  <rect x="52" y="${seated?66:86}" width="60" height="72" rx="14" fill="#111"/>
+  <ellipse cx="68" cy="${seated?84:104}" rx="13" ry="10" fill="#1a1a1a"/>
+  <ellipse cx="96" cy="${seated?84:104}" rx="13" ry="10" fill="#1a1a1a"/>
+  <!-- Pescoço -->
+  <rect x="74" y="${seated?44:64}" width="16" height="26" rx="7" fill="url(#skin)"/>
+  <!-- Cabeça -->
+  <ellipse cx="82" cy="${seated?30:48}" rx="22" ry="24" fill="url(#skin)" filter="url(#sh)"/>
+  <ellipse cx="82" cy="${seated?12:28}" rx="21" ry="12" fill="#1a1a1a"/>
+  <rect x="61" y="${seated?8:24}" width="42" height="14" rx="6" fill="#1a1a1a"/>
+  <ellipse cx="74" cy="${seated?26:46}" rx="4" ry="4.5" fill="#fff"/>
+  <ellipse cx="90" cy="${seated?26:46}" rx="4" ry="4.5" fill="#fff"/>
+  <circle cx="75" cy="${seated?27:47}" r="2.5" fill="#333"/>
+  <circle cx="91" cy="${seated?27:47}" r="2.5" fill="#333"/>
+  <path d="M70 ${seated?20:40} Q74 ${seated?18:38} 78 ${seated?20:40}" stroke="#333" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <path d="M86 ${seated?20:40} Q90 ${seated?18:38} 94 ${seated?20:40}" stroke="#333" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <path d="M77 ${seated?36:56} Q82 ${seated?39:59} 87 ${seated?36:56}" stroke="#c07a4a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <ellipse cx="60" cy="${seated?30:50}" rx="5" ry="7" fill="url(#skinD)"/>
+  <ellipse cx="104" cy="${seated?30:50}" rx="5" ry="7" fill="url(#skinD)"/>
+  <!-- Ombros -->
+  <ellipse cx="52" cy="${seated?69:89}" rx="13" ry="11" fill="url(#skin)" filter="url(#sh)"/>
+  <ellipse cx="112" cy="${seated?69:89}" rx="13" ry="11" fill="url(#skin)" filter="url(#sh)"/>`;
+}
+
+// Haltere SVG
+function dumbbell(x, y, angle=0) {
+  return `<g transform="translate(${x},${y}) rotate(${angle})">
+    <rect x="-9" y="-3" width="18" height="6" rx="2.5" fill="#555"/>
+    <rect x="-14" y="-7" width="6" height="14" rx="2.5" fill="#333"/>
+    <rect x="8" y="-7" width="6" height="14" rx="2.5" fill="#333"/>
+  </g>`;
+}
+
+// Barra de cabo
+function cable(x1,y1,x2,y2) {
+  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>`;
+}
+
+// ─── Gerador de animação por padrão ──────────────────────────────────
+let animRAF = null;
+
+function buildAnimSVG(pattern, nome) {
+  // Retorna {svg, initFn} — svg é o markup, initFn é chamado após inserir no DOM
+  switch(pattern) {
+    case 'curl':       return animCurl(nome);
+    case 'press':      return animPress(nome);
+    case 'pulldown':   return animPulldown();
+    case 'row':        return animRow();
+    case 'lateral_raise': return animLateralRaise(nome);
+    case 'squat':      return animSquat();
+    case 'leg_press':  return animLegPress();
+    case 'leg_ext':    return animLegExt();
+    case 'leg_curl':   return animLegCurl();
+    case 'hinge':      return animHinge(nome);
+    case 'calf_raise': return animCalfRaise();
+    case 'adductor':   return animAdductor(nome);
+    case 'shrug':      return animShrug();
+    case 'fly':        return animFly();
+    case 'crunch':     return animCrunch(nome);
+    case 'plank':      return animPlank(nome);
+    default:           return animGeneric();
+  }
+}
+
+function ease(x) { return x < 0.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2; }
+
+// ── CURL ──────────────────────────────────────────────────────────────
+function animCurl(nome) {
+  const isHammer = nome.includes('Martelo');
+  const isWrist  = nome.includes('Pulso');
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure()}
+    <g id="aL"><g id="uL" style="transform-origin:52px 89px">
+      <ellipse id="bL" cx="44" cy="112" rx="9" ry="7" fill="url(#muscle)" opacity="0.15"/>
+      <rect x="40" y="86" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <circle cx="49" cy="130" r="8" fill="url(#skinD)"/>
+      <g id="lL" style="transform-origin:49px 130px">
+        <rect x="40" y="126" width="16" height="38" rx="7" fill="url(#skin)" filter="url(#sh)"/>
+        ${isWrist
+          ? `<rect id="dLw" x="34" y="160" width="30" height="6" rx="3" fill="#555"/>`
+          : dumbbell(48, 166, isHammer ? 0 : 0)}
+      </g>
+    </g></g>
+    <g id="aR"><g id="uR" style="transform-origin:112px 89px">
+      <ellipse id="bR" cx="120" cy="112" rx="9" ry="7" fill="url(#muscle)" opacity="0.15"/>
+      <rect x="106" y="86" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <circle cx="115" cy="130" r="8" fill="url(#skin)"/>
+      <g id="lR" style="transform-origin:115px 130px">
+        <rect x="107" y="126" width="16" height="38" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
+        ${isWrist
+          ? `<rect id="dRw" x="100" y="160" width="30" height="6" rx="3" fill="#555"/>`
+          : dumbbell(115, 166, isHammer ? 0 : 0)}
+      </g>
+    </g></g>
+  </svg>`;
+  return { svg, initFn: startCurlAnim };
+}
+
+function startCurlAnim() {
+  let t = 0, last = null, sp = 1;
+  const PERIOD = 3000;
+  const uL=document.getElementById('uL'), lL=document.getElementById('lL'), bL=document.getElementById('bL');
+  const uR=document.getElementById('uR'), lR=document.getElementById('lR'), bR=document.getElementById('bR');
+  if (!uL) return;
+  function arm(phase) {
+    const up = phase < 0.5 ? phase*2 : (1-phase)*2;
+    const e  = ease(up);
+    return { ur:-55*e, lf:-65*e, bs:1+0.5*e, bo:0.15+0.75*e };
+  }
+  function frame(ts) {
+    if (!last) last=ts;
+    t += (ts-last)*sp/PERIOD; last=ts; t%=1;
+    const aL=arm(t), aR=arm((t+0.5)%1);
+    uL.style.transform=`rotate(${aL.ur}deg)`; lL.style.transform=`rotate(${aL.lf}deg)`;
+    bL.style.transform=`scale(${aL.bs})`; bL.style.opacity=aL.bo;
+    uR.style.transform=`rotate(${-aR.ur}deg)`; lR.style.transform=`rotate(${-aR.lf}deg)`;
+    bR.style.transform=`scale(${aR.bs})`; bR.style.opacity=aR.bo;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── PRESS ─────────────────────────────────────────────────────────────
+function animPress(nome) {
+  const isOverhead = nome.includes('Ombros');
+  const isTricep   = nome.includes('Trícep') || nome.includes('Dips');
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure({ seated: true })}
+    <g id="armLp"><g id="uLp" style="transform-origin:52px 69px">
+      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
+      <g id="lLp" style="transform-origin:49px 110px">
+        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
+        ${dumbbell(48, 143)}
+      </g>
+    </g></g>
+    <g id="armRp"><g id="uRp" style="transform-origin:112px 69px">
+      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
+      <g id="lRp" style="transform-origin:115px 110px">
+        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
+        ${dumbbell(115, 143)}
+      </g>
+    </g></g>
+  </svg>`;
+  return { svg, initFn: () => startPressAnim(isOverhead, isTricep) };
+}
+
+function startPressAnim(isOverhead, isTricep) {
+  let t=0, last=null, sp=1;
+  const PERIOD=3200;
+  const uLp=document.getElementById('uLp'), lLp=document.getElementById('lLp');
+  const uRp=document.getElementById('uRp'), lRp=document.getElementById('lRp');
+  if (!uLp) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    const urAngle = isOverhead ? -70*e : -20*e;
+    const lfAngle = isOverhead ? -40*e : -80*e;
+    uLp.style.transform=`rotate(${urAngle}deg)`; lLp.style.transform=`rotate(${lfAngle}deg)`;
+    uRp.style.transform=`rotate(${-urAngle}deg)`; lRp.style.transform=`rotate(${-lfAngle}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── PULLDOWN ──────────────────────────────────────────────────────────
+function animPulldown() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure({ seated: true })}
+    <!-- cabo de cima -->
+    <line id="cableL" x1="49" y1="0" x2="49" y2="66" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
+    <line id="cableR" x1="115" y1="0" x2="115" y2="66" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
+    <g id="aLpd"><g id="uLpd" style="transform-origin:52px 69px">
+      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
+      <g id="lLpd" style="transform-origin:49px 110px">
+        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
+      </g>
+    </g></g>
+    <g id="aRpd"><g id="uRpd" style="transform-origin:112px 69px">
+      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
+      <g id="lRpd" style="transform-origin:115px 110px">
+        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
+      </g>
+    </g></g>
+  </svg>`;
+  return { svg, initFn: startPulldownAnim };
+}
+
+function startPulldownAnim() {
+  let t=0, last=null, sp=1;
+  const PERIOD=3200;
+  const uL=document.getElementById('uLpd'), lL=document.getElementById('lLpd');
+  const uR=document.getElementById('uRpd'), lR=document.getElementById('lRpd');
+  if (!uL) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    // braços descem de cima (120°) até (~30°)
+    const urA = -120 + 90*e; // -120 → -30
+    const lfA = 40 - 60*e;   // 40 → -20
+    uL.style.transform=`rotate(${urA}deg)`; lL.style.transform=`rotate(${lfA}deg)`;
+    uR.style.transform=`rotate(${-urA}deg)`; lR.style.transform=`rotate(${-lfA}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── ROW ───────────────────────────────────────────────────────────────
+function animRow() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure({ seated: true })}
+    <!-- cabo horizontal -->
+    <line id="cRow" x1="0" y1="104" x2="49" y2="104" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
+    <g id="uLr" style="transform-origin:52px 69px">
+      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
+      <g id="lLr" style="transform-origin:49px 110px">
+        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
+      </g>
+    </g>
+    <g id="uRr" style="transform-origin:112px 69px">
+      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
+      <g id="lRr" style="transform-origin:115px 110px">
+        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
+      </g>
+    </g>
+  </svg>`;
+  return { svg, initFn: startRowAnim };
+}
+
+function startRowAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=3200;
+  const uL=document.getElementById('uLr'), lL=document.getElementById('lLr');
+  const uR=document.getElementById('uRr'), lR=document.getElementById('lRr');
+  if (!uL) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    const urA = 30 - 50*e; // estendido → puxado
+    const lfA = 50 - 100*e;
+    uL.style.transform=`rotate(${urA}deg)`; lL.style.transform=`rotate(${lfA}deg)`;
+    uR.style.transform=`rotate(${-urA}deg)`; lR.style.transform=`rotate(${-lfA}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── LATERAL RAISE ─────────────────────────────────────────────────────
+function animLateralRaise(nome) {
+  const isFront = nome.includes('Front');
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure()}
+    <g id="uLlr" style="transform-origin:52px 89px">
+      <rect x="40" y="86" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <circle cx="49" cy="130" r="8" fill="url(#skinD)"/>
+      <g id="lLlr" style="transform-origin:49px 130px">
+        <rect x="40" y="126" width="16" height="38" rx="7" fill="url(#skin)" filter="url(#sh)"/>
+        ${dumbbell(48, 166)}
+      </g>
+    </g>
+    <g id="uRlr" style="transform-origin:112px 89px">
+      <rect x="106" y="86" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <circle cx="115" cy="130" r="8" fill="url(#skin)"/>
+      <g id="lRlr" style="transform-origin:115px 130px">
+        <rect x="107" y="126" width="16" height="38" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
+        ${dumbbell(115, 166)}
+      </g>
+    </g>
+  </svg>`;
+  return { svg, initFn: () => startLateralRaise(isFront) };
+}
+
+function startLateralRaise(isFront) {
+  let t=0,last=null,sp=1;
+  const PERIOD=3000;
+  const uL=document.getElementById('uLlr'), lL=document.getElementById('lLlr');
+  const uR=document.getElementById('uRlr'), lR=document.getElementById('lRlr');
+  if (!uL) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    const urA = isFront ? -70*e : 70*e; // frente ou lateral
+    uL.style.transform=`rotate(${isFront?urA:-urA}deg)`;
+    uR.style.transform=`rotate(${isFront?-urA:urA}deg)`;
+    lL.style.transform=`rotate(0deg)`;
+    lR.style.transform=`rotate(0deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── SQUAT ─────────────────────────────────────────────────────────────
+function animSquat() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <g id="sqbody">
+      ${baseFigure({ showLegs: false })}
+      <!-- Pernas animadas -->
+      <g id="thighL" style="transform-origin:71px 170px">
+        <rect x="61" y="170" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+        <g id="shinL" style="transform-origin:71px 220px">
+          <rect x="62" y="220" width="17" height="38" rx="7" fill="#2a2a2a"/>
+          <ellipse cx="70" cy="257" rx="13" ry="6" fill="#222"/>
+        </g>
+      </g>
+      <g id="thighR" style="transform-origin:93px 170px">
+        <rect x="83" y="170" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+        <g id="shinR" style="transform-origin:93px 220px">
+          <rect x="84" y="220" width="17" height="38" rx="7" fill="#222"/>
+          <ellipse cx="92" cy="257" rx="13" ry="6" fill="#1a1a1a"/>
+        </g>
+      </g>
+    </g>
+  </svg>`;
+  return { svg, initFn: startSquatAnim };
+}
+
+function startSquatAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=3400;
+  const body=document.getElementById('sqbody');
+  const thL=document.getElementById('thighL'), thR=document.getElementById('thighR');
+  const shL=document.getElementById('shinL'),  shR=document.getElementById('shinR');
+  if (!body) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const dn=t<0.5?t*2:(1-t)*2, e=ease(dn);
+    // descida: torso desce, coxas abrem, canelas inclinam
+    body.style.transform=`translateY(${40*e}px)`;
+    thL.style.transform=`rotate(${-80*e}deg)`;
+    thR.style.transform=`rotate(${80*e}deg)`;
+    shL.style.transform=`rotate(${90*e}deg)`;
+    shR.style.transform=`rotate(${-90*e}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── LEG PRESS ─────────────────────────────────────────────────────────
+function animLegPress() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <!-- figura deitada / reclinada -->
+    <g transform="translate(0,20)">
+    ${baseFigure({ seated: true, showLegs: false })}
+    <g id="thighLlp" style="transform-origin:71px 148px">
+      <rect x="61" y="148" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <g id="shinLlp" style="transform-origin:71px 198px">
+        <rect x="62" y="198" width="17" height="38" rx="7" fill="#2a2a2a"/>
+      </g>
+    </g>
+    <g id="thighRlp" style="transform-origin:93px 148px">
+      <rect x="83" y="148" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <g id="shinRlp" style="transform-origin:93px 198px">
+        <rect x="84" y="198" width="17" height="38" rx="7" fill="#222"/>
+      </g>
+    </g>
+    <!-- plataforma -->
+    <rect x="30" y="228" width="104" height="8" rx="4" fill="#444"/>
+    </g>
+  </svg>`;
+  return { svg, initFn: startLegPressAnim };
+}
+
+function startLegPressAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=3200;
+  const thL=document.getElementById('thighLlp'), thR=document.getElementById('thighRlp');
+  const shL=document.getElementById('shinLlp'),  shR=document.getElementById('shinRlp');
+  if (!thL) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const dn=t<0.5?t*2:(1-t)*2, e=ease(dn);
+    thL.style.transform=`rotate(${-70*e}deg)`;
+    thR.style.transform=`rotate(${70*e}deg)`;
+    shL.style.transform=`rotate(${90*e}deg)`;
+    shR.style.transform=`rotate(${-90*e}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── LEG EXTENSION ─────────────────────────────────────────────────────
+function animLegExt() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure({ seated: true, showLegs: false })}
+    <!-- coxas fixas -->
+    <rect x="61" y="148" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+    <rect x="83" y="148" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+    <!-- canelas animadas -->
+    <g id="shinLE" style="transform-origin:71px 198px">
+      <rect x="62" y="198" width="17" height="40" rx="7" fill="#2a2a2a"/>
+      <rect x="58" y="234" width="26" height="8" rx="4" fill="#444"/>
+    </g>
+    <g id="shinRE" style="transform-origin:93px 198px">
+      <rect x="84" y="198" width="17" height="40" rx="7" fill="#222"/>
+      <rect x="80" y="234" width="26" height="8" rx="4" fill="#444"/>
+    </g>
+  </svg>`;
+  return { svg, initFn: startLegExtAnim };
+}
+
+function startLegExtAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=3000;
+  const shL=document.getElementById('shinLE'), shR=document.getElementById('shinRE');
+  if (!shL) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    shL.style.transform=`rotate(${-80*e}deg)`;
+    shR.style.transform=`rotate(${80*e}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── LEG CURL ──────────────────────────────────────────────────────────
+function animLegCurl() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <!-- figura deitada de frente -->
+    <ellipse cx="82" cy="30" rx="22" ry="20" fill="url(#skin)"/>
+    <rect x="52" y="48" width="60" height="80" rx="14" fill="#111"/>
+    <rect x="61" y="128" width="20" height="50" rx="9" fill="url(#skin)"/>
+    <rect x="83" y="128" width="20" height="50" rx="9" fill="url(#skinD)"/>
+    <g id="shinLC" style="transform-origin:71px 178px">
+      <rect x="62" y="178" width="17" height="42" rx="7" fill="#2a2a2a"/>
+      <ellipse cx="70" cy="220" rx="12" ry="8" fill="#333"/>
+    </g>
+    <g id="shinRC" style="transform-origin:93px 178px">
+      <rect x="84" y="178" width="17" height="42" rx="7" fill="#222"/>
+      <ellipse cx="92" cy="220" rx="12" ry="8" fill="#333"/>
+    </g>
+    <!-- pad -->
+    <rect id="padLC" x="58" y="176" width="26" height="8" rx="4" fill="#c0392b" opacity="0.7"/>
+    <rect id="padRC" x="80" y="176" width="26" height="8" rx="4" fill="#c0392b" opacity="0.7"/>
+  </svg>`;
+  return { svg, initFn: startLegCurlAnim };
+}
+
+function startLegCurlAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=3000;
+  const shL=document.getElementById('shinLC'), shR=document.getElementById('shinRC');
+  if (!shL) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    shL.style.transform=`rotate(${-110*e}deg)`;
+    shR.style.transform=`rotate(${110*e}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── HINGE (Stiff / Hip Thrust) ────────────────────────────────────────
+function animHinge(nome) {
+  const isHipThrust = nome.includes('Hip Thrust');
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <g id="hingebody" style="transform-origin:82px 155px">
+      <!-- torso inclinado -->
+      <rect x="52" y="90" width="60" height="72" rx="14" fill="#111"/>
+      <rect x="74" y="68" width="16" height="26" rx="7" fill="url(#skin)"/>
+      <ellipse cx="82" cy="52" rx="22" ry="24" fill="url(#skin)"/>
+      <ellipse cx="82" cy="34" rx="21" ry="12" fill="#1a1a1a"/>
+      <rect x="61" y="30" width="42" height="14" rx="6" fill="#1a1a1a"/>
+      <ellipse cx="74" cy="50" rx="4" ry="4.5" fill="#fff"/>
+      <ellipse cx="90" cy="50" rx="4" ry="4.5" fill="#fff"/>
+      <circle cx="75" cy="51" r="2.5" fill="#333"/>
+      <circle cx="91" cy="51" r="2.5" fill="#333"/>
+      <ellipse cx="52" cy="93" rx="13" ry="11" fill="url(#skin)"/>
+      <ellipse cx="112" cy="93" rx="13" ry="11" fill="url(#skin)"/>
+      <!-- braços ao lado -->
+      <rect x="34" y="90" width="18" height="52" rx="9" fill="url(#skin)"/>
+      <rect x="112" y="90" width="18" height="52" rx="9" fill="url(#skinD)"/>
+      ${dumbbell(43, 148)} ${dumbbell(121, 148)}
+    </g>
+    <!-- pernas -->
+    <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)"/>
+    <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)"/>
+    <rect x="62" y="215" width="17" height="40" rx="7" fill="#2a2a2a"/>
+    <rect x="84" y="215" width="17" height="40" rx="7" fill="#222"/>
+    <ellipse cx="70" cy="254" rx="13" ry="6" fill="#222"/>
+    <ellipse cx="92" cy="254" rx="13" ry="6" fill="#1a1a1a"/>
+  </svg>`;
+  return { svg, initFn: () => startHingeAnim(isHipThrust) };
+}
+
+function startHingeAnim(isHipThrust) {
+  let t=0,last=null,sp=1;
+  const PERIOD=3400;
+  const body=document.getElementById('hingebody');
+  if (!body) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const dn=t<0.5?t*2:(1-t)*2, e=ease(dn);
+    const angle = isHipThrust ? -20+40*e : 60*e; // hip thrust sobe, stiff desce
+    body.style.transform=`rotate(${angle}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── CALF RAISE ────────────────────────────────────────────────────────
+function animCalfRaise() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <g id="calfbody">
+      ${baseFigure({ showLegs: false })}
+      <!-- pernas -->
+      <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <!-- canelas com pés -->
+      <g id="shinLcf" style="transform-origin:71px 220px">
+        <rect x="62" y="220" width="17" height="38" rx="7" fill="#2a2a2a"/>
+        <g id="footLcf" style="transform-origin:70px 257px">
+          <ellipse cx="70" cy="257" rx="13" ry="6" fill="#222"/>
+        </g>
+      </g>
+      <g id="shinRcf" style="transform-origin:93px 220px">
+        <rect x="84" y="220" width="17" height="38" rx="7" fill="#222"/>
+        <g id="footRcf" style="transform-origin:92px 257px">
+          <ellipse cx="92" cy="257" rx="13" ry="6" fill="#1a1a1a"/>
+        </g>
+      </g>
+    </g>
+  </svg>`;
+  return { svg, initFn: startCalfRaiseAnim };
+}
+
+function startCalfRaiseAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=2800;
+  const body=document.getElementById('calfbody');
+  if (!body) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    body.style.transform=`translateY(${-18*e}px)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── ADDUCTOR ──────────────────────────────────────────────────────────
+function animAdductor(nome) {
+  const isStanding = nome.includes('em Pé');
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure({ seated: !isStanding })}
+    ${isStanding ? `
+    <!-- perna esquerda animada (adução) -->
+    <g id="legLad" style="transform-origin:71px 170px">
+      <rect x="61" y="170" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <rect x="62" y="218" width="17" height="38" rx="7" fill="#2a2a2a"/>
+      <ellipse cx="70" cy="255" rx="13" ry="6" fill="#222"/>
+    </g>
+    <!-- cabo -->
+    <line id="cableAd" x1="0" y1="195" x2="61" y2="195" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
+    ` : `
+    <!-- pernas sentado — coxas abrem/fecham -->
+    <g id="thighLad" style="transform-origin:71px 148px">
+      <rect x="61" y="148" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+    </g>
+    <g id="thighRad" style="transform-origin:93px 148px">
+      <rect x="83" y="148" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+    </g>
+    <!-- pad da máquina -->
+    <rect x="52" y="168" width="16" height="8" rx="4" fill="#444"/>
+    <rect x="96" y="168" width="16" height="8" rx="4" fill="#444"/>
+    `}
+  </svg>`;
+  return { svg, initFn: () => startAdductorAnim(isStanding) };
+}
+
+function startAdductorAnim(isStanding) {
+  let t=0,last=null,sp=1;
+  const PERIOD=3000;
+  if (isStanding) {
+    const leg=document.getElementById('legLad');
+    if (!leg) return;
+    function frame(ts) {
+      if (!last) last=ts;
+      t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+      const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+      leg.style.transform=`rotate(${-25*e}deg)`;
+      animRAF=requestAnimationFrame(frame);
+    }
+    animRAF=requestAnimationFrame(frame);
+  } else {
+    const tL=document.getElementById('thighLad'), tR=document.getElementById('thighRad');
+    if (!tL) return;
+    function frame(ts) {
+      if (!last) last=ts;
+      t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+      const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+      // aberto → fechado
+      tL.style.transform=`rotate(${20-20*e}deg)`;
+      tR.style.transform=`rotate(${-(20-20*e)}deg)`;
+      animRAF=requestAnimationFrame(frame);
+    }
+    animRAF=requestAnimationFrame(frame);
+  }
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── SHRUG ─────────────────────────────────────────────────────────────
+function animShrug() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <g id="shrugbody">
+      ${baseFigure()}
+      <!-- braços ao lado com halteres -->
+      <rect x="34" y="90" width="18" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <rect x="112" y="90" width="18" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      ${dumbbell(43, 148)} ${dumbbell(121, 148)}
+    </g>
+  </svg>`;
+  return { svg, initFn: startShrugAnim };
+}
+
+function startShrugAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=2600;
+  const body=document.getElementById('shrugbody');
+  if (!body) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    body.style.transform=`translateY(${-16*e}px)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── FLY ───────────────────────────────────────────────────────────────
+function animFly() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure({ seated: true })}
+    <g id="uLfly" style="transform-origin:52px 69px">
+      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
+      <g id="lLfly" style="transform-origin:49px 110px">
+        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
+        <!-- cabo -->
+        <line x1="49" y1="142" x2="10" y2="90" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </g>
+    <g id="uRfly" style="transform-origin:112px 69px">
+      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
+      <g id="lRfly" style="transform-origin:115px 110px">
+        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
+        <line x1="115" y1="142" x2="154" y2="90" stroke="#888" stroke-width="2" stroke-linecap="round"/>
+      </g>
+    </g>
+  </svg>`;
+  return { svg, initFn: startFlyAnim };
+}
+
+function startFlyAnim() {
+  let t=0,last=null,sp=1;
+  const PERIOD=3200;
+  const uL=document.getElementById('uLfly'), uR=document.getElementById('uRfly');
+  if (!uL) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    // abertos → fechados no centro
+    uL.style.transform=`rotate(${60-60*e}deg)`;
+    uR.style.transform=`rotate(${-(60-60*e)}deg)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── CRUNCH ────────────────────────────────────────────────────────────
+function animCrunch(nome) {
+  const isLegRaise = nome.includes('Leg Raise');
+  const isRotation = nome.includes('Russian') || nome.includes('Lateral') || nome.includes('Woodchop');
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <g id="crunchbody" style="transform-origin:82px 160px">
+      <!-- figura reclinada / deitada -->
+      <rect x="52" y="110" width="60" height="60" rx="14" fill="#111"/>
+      <rect x="74" y="90" width="16" height="24" rx="7" fill="url(#skin)"/>
+      <ellipse cx="82" cy="76" rx="22" ry="20" fill="url(#skin)"/>
+      <ellipse cx="82" cy="60" rx="21" ry="11" fill="#1a1a1a"/>
+      <ellipse cx="74" cy="74" rx="4" ry="4" fill="#fff"/>
+      <ellipse cx="90" cy="74" rx="4" ry="4" fill="#fff"/>
+      <circle cx="75" cy="75" r="2" fill="#333"/>
+      <circle cx="91" cy="75" r="2" fill="#333"/>
+      <ellipse cx="52" cy="113" rx="12" ry="10" fill="url(#skin)"/>
+      <ellipse cx="112" cy="113" rx="12" ry="10" fill="url(#skin)"/>
+      <rect x="34" y="110" width="18" height="44" rx="9" fill="url(#skin)"/>
+      <rect x="112" y="110" width="18" height="44" rx="9" fill="url(#skinD)"/>
+      <rect x="54" y="168" width="56" height="16" rx="8" fill="#1a1a2e"/>
+    </g>
+    ${isLegRaise ? `
+    <g id="legsLR">
+      <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <rect x="62" y="215" width="17" height="38" rx="7" fill="#2a2a2a"/>
+      <rect x="84" y="215" width="17" height="38" rx="7" fill="#222"/>
+    </g>
+    ` : `
+    <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)"/>
+    <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)"/>
+    <rect x="62" y="215" width="17" height="38" rx="7" fill="#2a2a2a"/>
+    <rect x="84" y="215" width="17" height="38" rx="7" fill="#222"/>
+    `}
+  </svg>`;
+  return { svg, initFn: () => startCrunchAnim(isLegRaise, isRotation) };
+}
+
+function startCrunchAnim(isLegRaise, isRotation) {
+  let t=0,last=null,sp=1;
+  const PERIOD=3000;
+  const body=document.getElementById('crunchbody');
+  const legs=document.getElementById('legsLR');
+  if (!body) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    if (isLegRaise && legs) {
+      legs.style.transform=`rotate(${-70*e}deg) translateY(${-10*e}px)`;
+      legs.style.transformOrigin='82px 180px';
+    } else if (isRotation) {
+      body.style.transform=`rotate(${20*(t<0.5?1:-1)*e}deg)`;
+    } else {
+      body.style.transform=`rotate(${-25*e}deg)`;
+      body.style.transformOrigin='82px 170px';
+    }
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── PLANK ─────────────────────────────────────────────────────────────
+function animPlank(nome) {
+  const isLateral = nome.includes('Lateral');
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    <!-- figura em prancha (lado) -->
+    <g id="plankbody" style="transform-origin:82px 170px">
+      <ellipse cx="40" cy="115" rx="20" ry="20" fill="url(#skin)"/>
+      <ellipse cx="40" cy="100" rx="20" ry="10" fill="#1a1a1a"/>
+      <rect x="55" y="108" width="80" height="40" rx="14" fill="#111"/>
+      <rect x="130" y="145" width="30" height="14" rx="7" fill="url(#skin)"/>
+      <rect x="55" y="148" width="80" height="38" rx="12" fill="#1a1a2e"/>
+      <rect x="130" y="183" width="30" height="14" rx="7" fill="url(#skin)"/>
+      <!-- cotovelo/mão de apoio -->
+      <ellipse cx="58" cy="150" rx="10" ry="8" fill="url(#skin)"/>
+      <rect x="40" y="155" width="20" height="12" rx="6" fill="url(#skin)"/>
+      <!-- respiração — core pulse sutil -->
+      <ellipse id="corePulse" cx="95" cy="128" rx="20" ry="10" fill="#e74c3c" opacity="0.1"/>
+    </g>
+  </svg>`;
+  return { svg, initFn: () => startPlankAnim(isLateral) };
+}
+
+function startPlankAnim(isLateral) {
+  let t=0,last=null,sp=1;
+  const PERIOD=4000;
+  const core=document.getElementById('corePulse');
+  const body=document.getElementById('plankbody');
+  if (!core) return;
+  function frame(ts) {
+    if (!last) last=ts;
+    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
+    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
+    // respiração (core pulsa suavemente)
+    core.style.opacity = 0.1 + 0.3*e;
+    core.style.transform = `scale(${1 + 0.15*e})`;
+    if (isLateral) body.style.transform=`translateY(${-5*e}px)`;
+    animRAF=requestAnimationFrame(frame);
+  }
+  animRAF=requestAnimationFrame(frame);
+  window._animSpeed = s => { sp=s; };
+}
+
+// ── GENERIC ───────────────────────────────────────────────────────────
+function animGeneric() {
+  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
+    ${SVG_DEFS}
+    ${baseFigure()}
+    <g id="genL"><g id="genUL" style="transform-origin:52px 89px">
+      <rect x="40" y="86" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
+      <circle cx="49" cy="130" r="8" fill="url(#skinD)"/>
+      <g id="genLL" style="transform-origin:49px 130px">
+        <rect x="40" y="126" width="16" height="38" rx="7" fill="url(#skin)" filter="url(#sh)"/>
+        ${dumbbell(48, 166)}
+      </g>
+    </g></g>
+    <g id="genR"><g id="genUR" style="transform-origin:112px 89px">
+      <rect x="106" y="86" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
+      <circle cx="115" cy="130" r="8" fill="url(#skin)"/>
+      <g id="genLR" style="transform-origin:115px 130px">
+        <rect x="107" y="126" width="16" height="38" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
+        ${dumbbell(115, 166)}
+      </g>
+    </g></g>
+  </svg>`;
+  return { svg, initFn: startCurlAnim }; // reutiliza lógica de curl como fallback
+}
+
+// ─── INFO MODAL com animação ──────────────────────────────────────────
+function showInfo(i) {
+  const e = (EX[currentGrupo] || [])[i];
+  if (!e) return;
+
+  // para animação anterior
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+
+  const ms = MUSCLES[e.nome] || { p: [], s: [] };
+  const pTags = ms.p.map(m=>`<span class="tag p">${m}</span>`).join('');
+  const sTags = ms.s.map(m=>`<span class="tag s">${m}</span>`).join('');
+
+  const pattern = getMovPattern(currentGrupo, e.nome);
+  const { svg } = buildAnimSVG(pattern, e.nome);
+
+  document.getElementById('modal-title').textContent = e.nome;
+  document.getElementById('modal-sub').textContent   = currentGrupo + ' · ' + e.metodo;
+  document.getElementById('modal-rows').innerHTML = `
+    <div style="background:#f8f8f8;border-radius:10px;display:flex;justify-content:center;align-items:flex-end;height:220px;margin-bottom:14px;overflow:hidden;position:relative">
+      ${svg}
+    </div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${pTags}${sTags}</div>
+    <div style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="modal-close" style="background:#f0f0f0;color:#333;flex:1;padding:8px" onclick="toggleAnimModal()">⏸</button>
+      <button class="modal-close" style="background:#f0f0f0;color:#333;flex:1;padding:8px" onclick="setAnimSpeed(1)">1×</button>
+      <button class="modal-close" style="background:#f0f0f0;color:#333;flex:1;padding:8px" onclick="setAnimSpeed(0.5)">0.5×</button>
+    </div>
+    <div class="modal-row"><span>Reps alvo</span><span>${e.reps}</span></div>
+    <div class="modal-row"><span>RIR</span><span>${e.rir}</span></div>
+    <div class="modal-row"><span>Método</span><span>${e.metodo}</span></div>`;
+  document.getElementById('modal-note').textContent = e.nota;
+  document.getElementById('modal').classList.add('open');
+
+  // inicia animação após render
+  const { initFn } = buildAnimSVG(pattern, e.nome);
+  setTimeout(initFn, 60);
+}
+
+let _animPaused = false;
+function toggleAnimModal() {
+  _animPaused = !_animPaused;
+  if (_animPaused && animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+  else if (!_animPaused) {
+    const pattern = getMovPattern(currentGrupo, (EX[currentGrupo]||[])[0]?.nome||'');
+    // re-init — simples: só chama a função de init guardada em closure
+    // em vez de recriar, basta o utilizador fechar e reabrir
+  }
+}
+function setAnimSpeed(s) { if (window._animSpeed) window._animSpeed(s); }
+
+function closeModal(ev) { if (ev.target === document.getElementById('modal')) closeModalBtn(); }
+function closeModalBtn() {
+  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
+  document.getElementById('modal').classList.remove('open');
+}
+
+// ─── CALORIC ESTIMATE ─────────────────────────────────────────────────
+// ─── PESO PARTILHADO ─────────────────────────────────────────────────
+function onPesoTreinoChange() {
+  calcCalorias();
+  // sincroniza para nutrição se for a mesma data
+  const tData  = document.getElementById('t-data').value;
+  const nData  = document.getElementById('n-data').value;
+  if (tData && tData === nData) {
+    const v = document.getElementById('t-peso').value;
+    document.getElementById('n-peso').value = v;
+  }
+}
+function syncPesoTreino() {
+  // nutrição → treino se mesma data
+  const tData = document.getElementById('t-data').value;
+  const nData = document.getElementById('n-data').value;
+  if (tData && tData === nData) {
+    document.getElementById('t-peso').value = document.getElementById('n-peso').value;
+    calcCalorias();
+  }
+}
+function syncPesoNutricao() {
+  // quando muda data na nutrição, puxa peso do treino se datas coincidirem
+  const tData = document.getElementById('t-data').value;
+  const nData = document.getElementById('n-data').value;
+  if (tData && tData === nData) {
+    const v = document.getElementById('t-peso').value;
+    if (v) document.getElementById('n-peso').value = v;
+  }
+}
+
+// ─── BOTÃO "TERMINAR TREINO" ─────────────────────────────────────────
+function updateEndBtn() {
+  const hasActive = document.querySelectorAll('.ex-toggle.on').length > 0;
+  const btn = document.getElementById('end-btn');
+  if (btn) btn.classList.toggle('visible', hasActive);
+}
+
+function calcCalorias() {
+  const peso = parseFloat(document.getElementById('t-peso').value) || 83;
+  const met  = MET_GRUPO[currentGrupo] || 5;
+  const exs  = EX[currentGrupo] || [];
+  let volumeTotal = 0, totalSeries = 0;
+
+  exs.forEach((e, i) => {
+    const tog = document.getElementById(`tog-${i}`);
+    if (!tog || !tog.classList.contains('on')) return;
+    const tbody = document.getElementById(`serbody-${i}`);
+    if (!tbody) return;
+    [...tbody.rows].forEach(r => {
+      const kg  = parseFloat(r.cells[1].querySelector('input').value) || 0;
+      const repStr = r.cells[2].querySelector('input').value.trim();
+      let reps = 0;
+      if (repStr) { const nums = repStr.match(/\d+/g); if (nums) reps = nums.reduce((a,b)=>a+parseInt(b),0)/nums.length; }
+      if (kg > 0 && reps > 0) volumeTotal += kg * reps;
+      totalSeries++;
+    });
+  });
+
+  if (totalSeries === 0) { document.getElementById('cal-box').style.display = 'none'; return; }
+
+  const durEstMin = Math.round(totalSeries * MIN_PER_SET + 10);
+  const kcalMET   = (met * peso * durEstMin) / 60;
+  const kcalVol   = volumeTotal * 0.028;
+  const kcalTotal = Math.round(kcalMET + kcalVol);
+
+  document.getElementById('cal-box').style.display = 'block';
+  document.getElementById('cal-total').textContent = kcalTotal;
+  document.getElementById('cal-vol').textContent   = volumeTotal > 0 ? Math.round(volumeTotal).toLocaleString() + ' kg' : '—';
+  document.getElementById('cal-dur').textContent   = durEstMin + ' min';
+  document.getElementById('cal-mets').textContent  = met;
+  document.getElementById('cal-note').textContent  =
+    volumeTotal > 0
+      ? `Volume total: ${Math.round(volumeTotal).toLocaleString()} kg·rep · EPOC est. +${Math.round(kcalTotal*0.1)} kcal`
+      : 'Preenche kg e reps para incluir o volume no cálculo.';
+}
+
+function getExData() {
+  return (EX[currentGrupo] || []).map((e, i) => {
+    const tog   = document.getElementById(`tog-${i}`);
+    const feito = tog && tog.classList.contains('on');
+    const tbody = document.getElementById(`serbody-${i}`);
+    const series = feito && tbody ? [...tbody.rows].map(r => ({
+      kg:   r.cells[1].querySelector('input').value,
+      reps: r.cells[2].querySelector('input').value,
+      rir:  r.cells[3].querySelector('input').value,
+    })) : [];
+    return { nome: e.nome, feito, series };
+  }).filter(x => x.feito);
+}
+
+function saveTreino() {
+  const calEl  = document.getElementById('cal-total');
+  const calVis = document.getElementById('cal-box').style.display !== 'none';
+  const entry = {
+    type:'treino', grupo: currentGrupo,
+    data:    document.getElementById('t-data').value,
+    peso:    document.getElementById('t-peso').value,
+    spo2:    document.getElementById('t-spo2').value,
+    sono:    document.getElementById('t-sono').value,
+    energia: document.getElementById('t-energia').value,
+    notas:   document.getElementById('t-notas').value,
+    calorias: calVis ? (calEl?.textContent || '') : '',
+    exercicios: getExData(),
+    avaliacao: null,
+    ts: Date.now(),
+  };
+  saveEntry(entry);
+  alert('✅ Sessão guardada!');
+}
+
+// ─── AVALIAÇÃO PÓS-TREINO ────────────────────────────────────────────
+function openAvaliacao() {
+  avalState = { stars: 0, energia: '', pump: '', notas: '' };
+  // reset UI
+  document.querySelectorAll('.star').forEach(s => s.classList.remove('on'));
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('on'));
+  document.getElementById('aval-notas').value = '';
+  // subtítulo
+  const grupo = currentGrupo;
+  const data  = document.getElementById('t-data').value || '';
+  document.getElementById('aval-subtitle').textContent = `${grupo} — ${data}`;
+  document.getElementById('aval-overlay').classList.add('open');
+}
+
+function setStar(v) {
+  avalState.stars = v;
+  document.querySelectorAll('.star').forEach(s => {
+    s.classList.toggle('on', parseInt(s.dataset.v) <= v);
+  });
+}
+
+function setPill(el, group) {
+  document.querySelectorAll(`.pill[data-group="${group}"]`).forEach(p => p.classList.remove('on'));
+  el.classList.add('on');
+  avalState[group] = el.dataset.v;
+}
+
+function saveAvaliacao() {
+  avalState.notas = document.getElementById('aval-notas').value.trim();
+  // guardar como treino com avaliação, ou actualizar última entrada treino
+  const entries = getEntries();
+  // encontra entrada treino mais recente desta data
+  const tData = document.getElementById('t-data').value;
+  const idx = entries.findIndex(e => e.type === 'treino' && e.data === tData);
+  if (idx >= 0) {
+    entries[idx].avaliacao = { ...avalState };
+    localStorage.setItem('ppl_entries', JSON.stringify(entries.slice(0, 200)));
+  } else {
+    // salva sessão completa com avaliação
+    const calEl  = document.getElementById('cal-total');
+    const calVis = document.getElementById('cal-box').style.display !== 'none';
+    saveEntry({
+      type:'treino', grupo: currentGrupo,
+      data: tData,
+      peso: document.getElementById('t-peso').value,
+      spo2: document.getElementById('t-spo2').value,
+      sono: document.getElementById('t-sono').value,
+      energia: document.getElementById('t-energia').value,
+      notas: document.getElementById('t-notas').value,
+      calorias: calVis ? (calEl?.textContent || '') : '',
+      exercicios: getExData(),
+      avaliacao: { ...avalState },
+      ts: Date.now(),
+    });
+  }
+  document.getElementById('aval-overlay').classList.remove('open');
+  alert('✅ Avaliação guardada!');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// NUTRIÇÃO
+// ═══════════════════════════════════════════════════════════════════════
+function renderMeals() {
+  let html = '';
+  for (let i = 1; i <= 6; i++) {
+    html += `<div class="meal-card">
+      <div class="meal-hdr">
+        <div class="meal-num">${i}</div>
+        <input type="text" id="m${i}-desc" placeholder="Refeição ${i}…">
+        <input class="hora" type="time" id="m${i}-hora">
+      </div>
+      <div class="macro-row">
+        <div class="macro-cell"><label>Kcal</label><input type="number" id="m${i}-kcal" placeholder="0" oninput="calcTotals()"></div>
+        <div class="macro-cell"><label>Prot g</label><input type="number" id="m${i}-prot" placeholder="0" step="0.1" oninput="calcTotals()"></div>
+        <div class="macro-cell"><label>HC g</label><input type="number" id="m${i}-hc" placeholder="0" step="0.1" oninput="calcTotals()"></div>
+        <div class="macro-cell"><label>Gord g</label><input type="number" id="m${i}-gord" placeholder="0" step="0.1" oninput="calcTotals()"></div>
+      </div>
+    </div>`;
+  }
+  document.getElementById('meals-container').innerHTML = html;
+}
+
+function calcTotals() {
+  let kcal=0,prot=0,hc=0,gord=0;
+  for(let i=1;i<=6;i++){
+    kcal+=parseFloat(document.getElementById(`m${i}-kcal`)?.value)||0;
+    prot+=parseFloat(document.getElementById(`m${i}-prot`)?.value)||0;
+    hc  +=parseFloat(document.getElementById(`m${i}-hc`)?.value)||0;
+    gord+=parseFloat(document.getElementById(`m${i}-gord`)?.value)||0;
+  }
+  const pct=(v,t)=>Math.min(100,Math.round(v/t*100));
+  document.getElementById('tot-kcal').textContent=Math.round(kcal);
+  document.getElementById('tot-prot').textContent=Math.round(prot);
+  document.getElementById('tot-hc').textContent=Math.round(hc);
+  document.getElementById('tot-gord').textContent=Math.round(gord);
+  document.getElementById('bar-kcal').style.width=pct(kcal,2300)+'%';
+  document.getElementById('bar-prot').style.width=pct(prot,200)+'%';
+  document.getElementById('bar-hc').style.width=pct(hc,215)+'%';
+  document.getElementById('bar-gord').style.width=pct(gord,64)+'%';
+}
+
+function renderAgua(copos){
+  let html='';
+  for(let i=1;i<=10;i++){
+    const f=i<=copos;
+    html+=`<div onclick="setAgua(${i})" style="width:22px;height:22px;border-radius:4px;border:2px solid ${f?'#111':'#ddd'};background:${f?'#111':'transparent'};cursor:pointer"></div>`;
+  }
+  document.getElementById('agua-bar').innerHTML=html;
+}
+function setAgua(n){ document.getElementById('n-agua').value=n; renderAgua(n); }
+
+function saveNutricao(){
+  const meals=[];
+  for(let i=1;i<=6;i++){
+    meals.push({
+      desc:document.getElementById(`m${i}-desc`)?.value||'',
+      hora:document.getElementById(`m${i}-hora`)?.value||'',
+      kcal:document.getElementById(`m${i}-kcal`)?.value||'',
+      prot:document.getElementById(`m${i}-prot`)?.value||'',
+      hc:  document.getElementById(`m${i}-hc`)?.value||'',
+      gord:document.getElementById(`m${i}-gord`)?.value||'',
+    });
+  }
+  const supps=[...document.querySelectorAll('.supp-btn.checked')].map(b=>b.textContent);
+  saveEntry({
+    type:'nutricao',
+    data:  document.getElementById('n-data').value,
+    tipo:  document.getElementById('n-tipo').value,
+    peso:  document.getElementById('n-peso').value,
+    agua:  document.getElementById('n-agua').value,
+    notas: document.getElementById('n-notas').value,
+    suplementos:supps, refeicoes:meals, ts:Date.now(),
+  });
+  alert('✅ Nutrição guardada!');
+}
+
+// ═══════════════════════════════════════════════════════════════════════
+// STORAGE & HISTÓRICO
+// ═══════════════════════════════════════════════════════════════════════
+function getEntries(){ try{ return JSON.parse(localStorage.getItem('ppl_entries')||'[]'); }catch{return[];} }
+function saveEntry(e){ const es=getEntries(); es.unshift(e); localStorage.setItem('ppl_entries',JSON.stringify(es.slice(0,200))); }
+function deleteEntry(ts){ const es=getEntries().filter(e=>e.ts!==ts); localStorage.setItem('ppl_entries',JSON.stringify(es)); renderHistorico(); }
+
+function renderHistorico(){
+  const entries=getEntries();
+  const c=document.getElementById('hist-container');
+  if(!entries.length){ c.innerHTML='<div class="empty-state">Nenhuma entrada ainda.</div>'; return; }
+  c.innerHTML=entries.map(e=>{
+    if(e.type==='treino'){
+      const label = e.grupo || e.treino || '—';
+      const exResume=(e.exercicios||[]).map(x=>{
+        const sStr=(x.series||[]).filter(s=>s.kg||s.reps)
+          .map(s=>`${s.kg||'?'}kg×${s.reps||'?'}`).join(', ');
+        return `<div style="color:#555;margin-top:2px"><strong style="color:#333">${x.nome}:</strong> ${sStr||'✓'}</div>`;
+      }).join('');
+      const av = e.avaliacao;
+      const starsHtml = av && av.stars
+        ? `<span class="aval-stars-small">${'★'.repeat(av.stars)}${'☆'.repeat(5-av.stars)}</span>`
+        : '';
+      const avalLine = av
+        ? `<div style="margin-top:5px;display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+            ${starsHtml}
+            ${av.energia?`<span style="font-size:11px;color:#555;background:#f0f0f0;padding:2px 7px;border-radius:10px">⚡ ${av.energia}</span>`:''}
+            ${av.pump?`<span style="font-size:11px;color:#555;background:#f0f0f0;padding:2px 7px;border-radius:10px">💪 ${av.pump}</span>`:''}
+            ${av.notas?`<span style="font-size:11px;color:#888;font-style:italic">${av.notas.slice(0,60)}</span>`:''}
+           </div>`
+        : '';
+      return `<div class="hist-entry">
+        <div class="hist-hdr"><span>🏋️ ${label} — ${e.data}</span><span class="hist-del" onclick="deleteEntry(${e.ts})">×</span></div>
+        <div style="color:#666">Peso: ${e.peso||'—'} kg · SpO2: ${e.spo2||'—'}% · Sono: ${e.sono||'—'} h${e.calorias?' · '+e.calorias+' kcal':''}</div>
+        ${exResume}
+        ${avalLine}
+        ${e.notas?`<div style="color:#aaa;margin-top:3px;font-style:italic">${e.notas.slice(0,80)}</div>`:''}
+      </div>`;
+    } else {
+      const kcal=(e.refeicoes||[]).reduce((s,r)=>s+(parseFloat(r.kcal)||0),0);
+      const prot=(e.refeicoes||[]).reduce((s,r)=>s+(parseFloat(r.prot)||0),0);
+      return `<div class="hist-entry">
+        <div class="hist-hdr"><span>🥗 Nutrição — ${e.data}</span><span class="hist-del" onclick="deleteEntry(${e.ts})">×</span></div>
+        <div style="color:#666">${e.tipo} · Peso: ${e.peso||'—'} kg · Água: ${e.agua||'—'} copos</div>
+        <div style="color:#888;margin-top:3px">${Math.round(kcal)} kcal · ${Math.round(prot)} g prot${e.suplementos?.length?' · '+e.suplementos.join(', '):''}</div>
+      </div>`;
+    }
+  }).join('');
+}
+</script>
+</body>
+</html>
