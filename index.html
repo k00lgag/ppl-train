@@ -166,14 +166,57 @@
   .hist-del:hover { color: var(--red); }
   .empty-state { text-align: center; color: var(--muted); padding: 40px 20px; font-size: 14px; }
   #agua-bar { display: flex; gap: 4px; flex-wrap: wrap; padding: 2px 0 6px; }
+  #modal { top: 0; right: 0; bottom: 0; left: 0; }
+  .demo-dialog { max-width: 555px; max-height: 94vh; max-height: 94dvh; padding-bottom: max(18px,env(safe-area-inset-bottom)); overscroll-behavior: contain; }
+  .demo-dialog:focus { outline: none; }
+  .demo-stage { position: relative; width: 100%; aspect-ratio: 1.52; overflow: hidden; border-radius: 12px; border: 1px solid #d5dfd9; background: radial-gradient(ellipse at 42% 23%,#fcfcf7 0%,#edf2ec 62%,#dce7df 100%); }
+  .demo-stage::before { content: ""; display: block; padding-top: 65.79%; }
+  .demo-stage canvas { display: block; position: absolute; top: 0; left: 0; right: 0; bottom: 0; width: 100%; height: 100%; }
+  .demo-controls,.demo-variant-row { display: flex; align-items: center; gap: 8px; }
+  .demo-variant-row { margin: 0 0 10px; }
+  .demo-variant-row[hidden] { display: none; }
+  .demo-variant-row label { font-size: 13px; font-weight: 600; color: #43544f; }
+  .demo-variant-row select { flex: 1; min-width: 0; }
+  .demo-controls { margin: 0 0 15px; flex-wrap: wrap; }
+  .demo-controls button,.demo-dialog select { min-height: 35px; border-radius: 7px; color: #293d37; border: 1px solid #d2dcd4; background: #fff; padding: 5px 9px; font-size: 12px; line-height: 1.2; font-family: inherit; font-weight: 600; cursor: pointer; }
+  .demo-controls select { margin-left: auto; min-width: 96px; }
+  .demo-controls .demo-play { min-width: 77px; background: #255753; color: #fff; border-color: #255753; }
+  .demo-play::before { content: '▶'; font-size: 9px; margin-right: 5px; }
+  .demo-play[data-playing="true"]::before { content: 'Ⅱ'; font-size: 12px; }
+  .demo-speeds { display: inline-flex; gap: 2px; }
+  .demo-speeds button[aria-pressed="true"] { background: #e0eee8; border-color: #92b9ab; color: #174e42; }
+  .demo-muscles { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+  #demo-time { display: block; width: 100%; height: 22px; accent-color: #356e64; margin: 2px 0 5px; cursor: pointer; }
+  @media (min-width: 650px) and (min-height: 480px) { #modal { align-items: center; } .demo-dialog { border-radius: 16px; } }
+  @media (max-height: 570px) and (orientation: landscape) { .demo-stage { width: min(100%,365px); margin: 0 auto; } }
 </style>
 </head>
 <body>
 
 <div class="modal-overlay" id="modal" onclick="closeModal(event)">
-  <div class="modal">
+  <div class="modal demo-dialog" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabindex="-1">
     <div class="modal-title" id="modal-title"></div>
     <div class="modal-sub" id="modal-sub"></div>
+    <div class="demo-variant-row" id="demo-variant-wrap" hidden>
+      <label for="demo-variant">Variante</label>
+      <select id="demo-variant"></select>
+    </div>
+    <div class="demo-stage">
+      <canvas id="demo-canvas" role="img" aria-label="Demonstração do exercício"></canvas>
+    </div>
+    <input id="demo-time" type="range" min="0" max="1000" value="0" aria-label="Posição na repetição">
+    <div class="demo-controls">
+      <button type="button" class="demo-play" id="demo-play">Pausar</button>
+      <div class="demo-speeds" role="group" aria-label="Velocidade da animação">
+        <button type="button" data-demo-speed="0.5" aria-pressed="false">0,5×</button>
+        <button type="button" data-demo-speed="1" aria-pressed="true">1×</button>
+      </div>
+      <select id="demo-view" aria-label="Ângulo de visão">
+        <option value="default">Vista inicial</option>
+        <option value="front">De frente</option>
+        <option value="side">De lado</option>
+      </select>
+    </div>
     <div id="modal-rows"></div>
     <div class="modal-note" id="modal-note"></div>
     <button class="modal-close" onclick="closeModalBtn()">Fechar</button>
@@ -487,7 +530,7 @@ function renderExercicios(grupo) {
           <small>${e.metodo} · ${e.reps} · RIR ${e.rir}</small>
         </div>
         <span class="ex-badge" id="badge-${i}"></span>
-        <button class="info-btn" onclick="showInfo(${i})">i</button>
+        <button class="info-btn" aria-label="Informação sobre ${e.nome}" onclick="showInfo(${i})">i</button>
       </div>
       <div class="ex-body" id="exbody-${i}">
         <table class="series-table">
@@ -634,956 +677,1224 @@ const MUSCLES = {
   'Woodchop Cabo':                 { p:['Oblíquos','Serrato'],               s:['Latissimus','Core'] },
 };
 
-// Padrão de movimento por exercício
-function getMovPattern(grupo, nome) {
-  if (['Curl Halteres Alternado','Curl Martelo Unilateral','Curl Concentrado / Máquina','Curl Barra EZ','Curl Pulso (antebraço)','Extensão Pulso (antebraço)'].includes(nome)) return 'curl';
-  if (['Wide Chest Press (máquina)','Press Inclinado Máquina','Press Ombros Halteres','Trícep Pressdown (cabo)','Trícep Máquina','Dips / Ext. Testa Cabo','Trícep Vertical Cabo (overhead)'].includes(nome)) return 'press';
-  if (['Pulley / Lat Pulldown (pega larga)','Pulley Pega Neutra / Fechada','Pullover Máquina / Cabo'].includes(nome)) return 'pulldown';
-  if (['Remada Unilateral Máquina','Remada Bilateral Máquina','Remada Baixa Cabo','Face Pull Cabo'].includes(nome)) return 'row';
-  if (['Elevações Laterais Cabo','Elevações Laterais Máquina','Elevações Frontais'].includes(nome)) return 'lateral_raise';
-  if (['Hack Squat','SuperSquat / V-Squat','Pendulum Squat','Belt Squat','Agachamento Reverso','Búlgaro (Smith)'].includes(nome)) return 'squat';
-  if (['Leg Press Horizontal'].includes(nome)) return 'leg_press';
-  if (['Extensora (bilateral)','Extensora Unilateral'].includes(nome)) return 'leg_ext';
-  if (['Flexora (bilateral)','Flexora Unilateral'].includes(nome)) return 'leg_curl';
-  if (['Stiff V-Squat','Hip Thrust (Smith)'].includes(nome)) return 'hinge';
-  if (['Gémeos Máquina (sentado/em pé)'].includes(nome)) return 'calf_raise';
-  if (['Adutora em Pé (cabo)','Adutora Sentado (máquina)'].includes(nome)) return 'adductor';
-  if (['Trapézio Shrug (halteres/barra)',"Farmer's Carry / Pinça"].includes(nome)) return 'shrug';
-  if (['Fly Cabo / Peck Deck','Fly / Cabo Cruz (inferior)'].includes(nome)) return 'fly';
-  if (['Crunch Máquina / Cabo','Leg Raise (paralelas)','Ab Wheel Rollout','Russian Twist','Crunch Lateral Cabo','Woodchop Cabo'].includes(nome)) return 'crunch';
-  if (['Prancha Frontal','Prancha Lateral','Cabo Rotacional (Pallof Press)'].includes(nome)) return 'plank';
-  return 'generic';
-}
-
-// SVG defs partilhados (gradientes, filtros)
-const SVG_DEFS = `<defs>
-  <radialGradient id="skin" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#f5c9a0"/><stop offset="100%" stop-color="#d4956a"/></radialGradient>
-  <radialGradient id="skinD" cx="50%" cy="40%" r="60%"><stop offset="0%" stop-color="#e8b48c"/><stop offset="100%" stop-color="#c07a4a"/></radialGradient>
-  <radialGradient id="muscle" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="#e74c3c"/><stop offset="100%" stop-color="#922b21"/></radialGradient>
-  <filter id="sh"><feDropShadow dx="1" dy="1" stdDeviation="1.5" flood-opacity="0.15"/></filter>
-</defs>`;
-
-// Figura base (torso+cabeça+pernas) partilhada por todos os padrões
-function baseFigure(opts = {}) {
-  const { showLegs = true, legFlex = 0, seated = false } = opts;
-  // legFlex: 0 = pé direito, 90 = joelhos a 90°
-  const lf = Math.min(90, Math.max(0, legFlex));
-  const kx = seated ? 10 : 0;
-  return `
-  <!-- Pernas -->
-  ${showLegs ? `
-  <rect x="61" y="${seated?148:168}" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)" transform="rotate(${lf*0.6},71,${seated?148:168})"/>
-  <rect x="83" y="${seated?148:168}" width="20" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)" transform="rotate(${-lf*0.6},93,${seated?148:168})"/>
-  <rect x="62" y="${seated?195:215}" width="17" height="38" rx="7" fill="#2a2a2a"/>
-  <rect x="84" y="${seated?195:215}" width="17" height="38" rx="7" fill="#222"/>
-  <ellipse cx="70" cy="${seated?233:252}" rx="13" ry="6" fill="#222"/>
-  <ellipse cx="92" cy="${seated?233:252}" rx="13" ry="6" fill="#1a1a1a"/>
-  ` : ''}
-  <!-- Calções/cintura -->
-  <rect x="54" y="${seated?138:158}" width="56" height="20" rx="8" fill="#1a1a2e"/>
-  <ellipse cx="82" cy="${seated?138:158}" rx="27" ry="8" fill="#1a1a2e"/>
-  <!-- Torso -->
-  <rect x="52" y="${seated?66:86}" width="60" height="72" rx="14" fill="#111"/>
-  <ellipse cx="68" cy="${seated?84:104}" rx="13" ry="10" fill="#1a1a1a"/>
-  <ellipse cx="96" cy="${seated?84:104}" rx="13" ry="10" fill="#1a1a1a"/>
-  <!-- Pescoço -->
-  <rect x="74" y="${seated?44:64}" width="16" height="26" rx="7" fill="url(#skin)"/>
-  <!-- Cabeça -->
-  <ellipse cx="82" cy="${seated?30:48}" rx="22" ry="24" fill="url(#skin)" filter="url(#sh)"/>
-  <ellipse cx="82" cy="${seated?12:28}" rx="21" ry="12" fill="#1a1a1a"/>
-  <rect x="61" y="${seated?8:24}" width="42" height="14" rx="6" fill="#1a1a1a"/>
-  <ellipse cx="74" cy="${seated?26:46}" rx="4" ry="4.5" fill="#fff"/>
-  <ellipse cx="90" cy="${seated?26:46}" rx="4" ry="4.5" fill="#fff"/>
-  <circle cx="75" cy="${seated?27:47}" r="2.5" fill="#333"/>
-  <circle cx="91" cy="${seated?27:47}" r="2.5" fill="#333"/>
-  <path d="M70 ${seated?20:40} Q74 ${seated?18:38} 78 ${seated?20:40}" stroke="#333" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-  <path d="M86 ${seated?20:40} Q90 ${seated?18:38} 94 ${seated?20:40}" stroke="#333" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-  <path d="M77 ${seated?36:56} Q82 ${seated?39:59} 87 ${seated?36:56}" stroke="#c07a4a" stroke-width="1.5" fill="none" stroke-linecap="round"/>
-  <ellipse cx="60" cy="${seated?30:50}" rx="5" ry="7" fill="url(#skinD)"/>
-  <ellipse cx="104" cy="${seated?30:50}" rx="5" ry="7" fill="url(#skinD)"/>
-  <!-- Ombros -->
-  <ellipse cx="52" cy="${seated?69:89}" rx="13" ry="11" fill="url(#skin)" filter="url(#sh)"/>
-  <ellipse cx="112" cy="${seated?69:89}" rx="13" ry="11" fill="url(#skin)" filter="url(#sh)"/>`;
-}
-
-// Haltere SVG
-function dumbbell(x, y, angle=0) {
-  return `<g transform="translate(${x},${y}) rotate(${angle})">
-    <rect x="-9" y="-3" width="18" height="6" rx="2.5" fill="#555"/>
-    <rect x="-14" y="-7" width="6" height="14" rx="2.5" fill="#333"/>
-    <rect x="8" y="-7" width="6" height="14" rx="2.5" fill="#333"/>
-  </g>`;
-}
-
-// Barra de cabo
-function cable(x1,y1,x2,y2) {
-  return `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>`;
-}
-
-// ─── Gerador de animação por padrão ──────────────────────────────────
-let animRAF = null;
-
-function buildAnimSVG(pattern, nome) {
-  // Retorna {svg, initFn} — svg é o markup, initFn é chamado após inserir no DOM
-  switch(pattern) {
-    case 'curl':       return animCurl(nome);
-    case 'press':      return animPress(nome);
-    case 'pulldown':   return animPulldown();
-    case 'row':        return animRow();
-    case 'lateral_raise': return animLateralRaise(nome);
-    case 'squat':      return animSquat();
-    case 'leg_press':  return animLegPress();
-    case 'leg_ext':    return animLegExt();
-    case 'leg_curl':   return animLegCurl();
-    case 'hinge':      return animHinge(nome);
-    case 'calf_raise': return animCalfRaise();
-    case 'adductor':   return animAdductor(nome);
-    case 'shrug':      return animShrug();
-    case 'fly':        return animFly();
-    case 'crunch':     return animCrunch(nome);
-    case 'plank':      return animPlank(nome);
-    default:           return animGeneric();
+// Espaço do modelo em metros. Y é vertical e Z aponta para a frente do atleta.
+const ExerciseDemo = (() => {
+  'use strict';
+  const X=[1,0,0], Y=[0,1,0], Z=[0,0,1], O=[0,0,0], RAD=Math.PI/180;
+  const add=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
+  const sub=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]];
+  const mul=(a,k)=>[a[0]*k,a[1]*k,a[2]*k];
+  const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  const length=a=>Math.hypot(a[0],a[1],a[2]);
+  const unit=(a,otherwise=Y)=>{const n=length(a);return n>1e-8?mul(a,1/n):otherwise;};
+  const mix=(a,b,t)=>a+(b-a)*t;
+  const lerp=(a,b,t)=>[mix(a[0],b[0],t),mix(a[1],b[1],t),mix(a[2],b[2],t)];
+  const clamp=(n,lo,hi)=>Math.max(lo,Math.min(hi,n));
+  const sin=a=>Math.sin(a*RAD), cos=a=>Math.cos(a*RAD);
+  const local=(o,x,y,z,a,b,c)=>[o[0]+x[0]*a+y[0]*b+z[0]*c,o[1]+x[1]*a+y[1]*b+z[1]*c,o[2]+x[2]*a+y[2]*b+z[2]*c];
+  function axes(tilt=0,yaw=0,bend=0){
+    const side=[cos(yaw),0,-sin(yaw)], up=[sin(tilt)*sin(yaw),cos(tilt),sin(tilt)*cos(yaw)];
+    return {x:add(mul(side,cos(bend)),mul(up,-sin(bend))),y:add(mul(up,cos(bend)),mul(side,sin(bend))),z:cross(side,up)};
   }
-}
-
-function ease(x) { return x < 0.5 ? 2*x*x : 1-Math.pow(-2*x+2,2)/2; }
-
-// ── CURL ──────────────────────────────────────────────────────────────
-function animCurl(nome) {
-  const isHammer = nome.includes('Martelo');
-  const isWrist  = nome.includes('Pulso');
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure()}
-    <g id="aL"><g id="uL" style="transform-origin:52px 89px">
-      <ellipse id="bL" cx="44" cy="112" rx="9" ry="7" fill="url(#muscle)" opacity="0.15"/>
-      <rect x="40" y="86" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <circle cx="49" cy="130" r="8" fill="url(#skinD)"/>
-      <g id="lL" style="transform-origin:49px 130px">
-        <rect x="40" y="126" width="16" height="38" rx="7" fill="url(#skin)" filter="url(#sh)"/>
-        ${isWrist
-          ? `<rect id="dLw" x="34" y="160" width="30" height="6" rx="3" fill="#555"/>`
-          : dumbbell(48, 166, isHammer ? 0 : 0)}
-      </g>
-    </g></g>
-    <g id="aR"><g id="uR" style="transform-origin:112px 89px">
-      <ellipse id="bR" cx="120" cy="112" rx="9" ry="7" fill="url(#muscle)" opacity="0.15"/>
-      <rect x="106" y="86" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <circle cx="115" cy="130" r="8" fill="url(#skin)"/>
-      <g id="lR" style="transform-origin:115px 130px">
-        <rect x="107" y="126" width="16" height="38" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
-        ${isWrist
-          ? `<rect id="dRw" x="100" y="160" width="30" height="6" rx="3" fill="#555"/>`
-          : dumbbell(115, 166, isHammer ? 0 : 0)}
-      </g>
-    </g></g>
-  </svg>`;
-  return { svg, initFn: startCurlAnim };
-}
-
-function startCurlAnim() {
-  let t = 0, last = null, sp = 1;
-  const PERIOD = 3000;
-  const uL=document.getElementById('uL'), lL=document.getElementById('lL'), bL=document.getElementById('bL');
-  const uR=document.getElementById('uR'), lR=document.getElementById('lR'), bR=document.getElementById('bR');
-  if (!uL) return;
-  function arm(phase) {
-    const up = phase < 0.5 ? phase*2 : (1-phase)*2;
-    const e  = ease(up);
-    return { ur:-55*e, lf:-65*e, bs:1+0.5*e, bo:0.15+0.75*e };
+  function along(a,b,side=X){
+    const y=unit(sub(b,a));
+    if(Math.abs(dot(y,side))>.97) side=Math.abs(y[2])<.9?Z:Y;
+    const z=unit(cross(side,y)), x=cross(y,z);
+    return {x,y,z};
   }
-  function frame(ts) {
-    if (!last) last=ts;
-    t += (ts-last)*sp/PERIOD; last=ts; t%=1;
-    const aL=arm(t), aR=arm((t+0.5)%1);
-    uL.style.transform=`rotate(${aL.ur}deg)`; lL.style.transform=`rotate(${aL.lf}deg)`;
-    bL.style.transform=`scale(${aL.bs})`; bL.style.opacity=aL.bo;
-    uR.style.transform=`rotate(${-aR.ur}deg)`; lR.style.transform=`rotate(${-aR.lf}deg)`;
-    bR.style.transform=`scale(${aR.bs})`; bR.style.opacity=aR.bo;
-    animRAF=requestAnimationFrame(frame);
+  // Anca/ombro, posição do apoio e direção da dobra determinam uma cadeia articulada.
+  function reach(a,target,pole,upper,lower){
+    const delta=sub(target,a), direction=unit(delta,Z);
+    const dist=clamp(length(delta),Math.abs(upper-lower)+.0001,upper+lower-.0001);
+    let sideways=sub(pole,mul(direction,dot(pole,direction)));
+    if(length(sideways)<.0001) sideways=cross(direction,Math.abs(direction[0])<.85?X:Y);
+    const d=(upper*upper-lower*lower+dist*dist)/(2*dist);
+    return [add(add(a,mul(direction,d)),mul(unit(sideways),Math.sqrt(Math.max(0,upper*upper-d*d)))),add(a,mul(direction,dist))];
   }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── PRESS ─────────────────────────────────────────────────────────────
-function animPress(nome) {
-  const isOverhead = nome.includes('Ombros');
-  const isTricep   = nome.includes('Trícep') || nome.includes('Dips');
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure({ seated: true })}
-    <g id="armLp"><g id="uLp" style="transform-origin:52px 69px">
-      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
-      <g id="lLp" style="transform-origin:49px 110px">
-        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
-        ${dumbbell(48, 143)}
-      </g>
-    </g></g>
-    <g id="armRp"><g id="uRp" style="transform-origin:112px 69px">
-      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
-      <g id="lRp" style="transform-origin:115px 110px">
-        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
-        ${dumbbell(115, 143)}
-      </g>
-    </g></g>
-  </svg>`;
-  return { svg, initFn: () => startPressAnim(isOverhead, isTricep) };
-}
-
-function startPressAnim(isOverhead, isTricep) {
-  let t=0, last=null, sp=1;
-  const PERIOD=3200;
-  const uLp=document.getElementById('uLp'), lLp=document.getElementById('lLp');
-  const uRp=document.getElementById('uRp'), lRp=document.getElementById('lRp');
-  if (!uLp) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    const urAngle = isOverhead ? -70*e : -20*e;
-    const lfAngle = isOverhead ? -40*e : -80*e;
-    uLp.style.transform=`rotate(${urAngle}deg)`; lLp.style.transform=`rotate(${lfAngle}deg)`;
-    uRp.style.transform=`rotate(${-urAngle}deg)`; lRp.style.transform=`rotate(${-lfAngle}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── PULLDOWN ──────────────────────────────────────────────────────────
-function animPulldown() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure({ seated: true })}
-    <!-- cabo de cima -->
-    <line id="cableL" x1="49" y1="0" x2="49" y2="66" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
-    <line id="cableR" x1="115" y1="0" x2="115" y2="66" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
-    <g id="aLpd"><g id="uLpd" style="transform-origin:52px 69px">
-      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
-      <g id="lLpd" style="transform-origin:49px 110px">
-        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
-      </g>
-    </g></g>
-    <g id="aRpd"><g id="uRpd" style="transform-origin:112px 69px">
-      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
-      <g id="lRpd" style="transform-origin:115px 110px">
-        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
-      </g>
-    </g></g>
-  </svg>`;
-  return { svg, initFn: startPulldownAnim };
-}
-
-function startPulldownAnim() {
-  let t=0, last=null, sp=1;
-  const PERIOD=3200;
-  const uL=document.getElementById('uLpd'), lL=document.getElementById('lLpd');
-  const uR=document.getElementById('uRpd'), lR=document.getElementById('lRpd');
-  if (!uL) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    // braços descem de cima (120°) até (~30°)
-    const urA = -120 + 90*e; // -120 → -30
-    const lfA = 40 - 60*e;   // 40 → -20
-    uL.style.transform=`rotate(${urA}deg)`; lL.style.transform=`rotate(${lfA}deg)`;
-    uR.style.transform=`rotate(${-urA}deg)`; lR.style.transform=`rotate(${-lfA}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── ROW ───────────────────────────────────────────────────────────────
-function animRow() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure({ seated: true })}
-    <!-- cabo horizontal -->
-    <line id="cRow" x1="0" y1="104" x2="49" y2="104" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
-    <g id="uLr" style="transform-origin:52px 69px">
-      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
-      <g id="lLr" style="transform-origin:49px 110px">
-        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
-      </g>
-    </g>
-    <g id="uRr" style="transform-origin:112px 69px">
-      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
-      <g id="lRr" style="transform-origin:115px 110px">
-        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
-      </g>
-    </g>
-  </svg>`;
-  return { svg, initFn: startRowAnim };
-}
-
-function startRowAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=3200;
-  const uL=document.getElementById('uLr'), lL=document.getElementById('lLr');
-  const uR=document.getElementById('uRr'), lR=document.getElementById('lRr');
-  if (!uL) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    const urA = 30 - 50*e; // estendido → puxado
-    const lfA = 50 - 100*e;
-    uL.style.transform=`rotate(${urA}deg)`; lL.style.transform=`rotate(${lfA}deg)`;
-    uR.style.transform=`rotate(${-urA}deg)`; lR.style.transform=`rotate(${-lfA}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── LATERAL RAISE ─────────────────────────────────────────────────────
-function animLateralRaise(nome) {
-  const isFront = nome.includes('Front');
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure()}
-    <g id="uLlr" style="transform-origin:52px 89px">
-      <rect x="40" y="86" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <circle cx="49" cy="130" r="8" fill="url(#skinD)"/>
-      <g id="lLlr" style="transform-origin:49px 130px">
-        <rect x="40" y="126" width="16" height="38" rx="7" fill="url(#skin)" filter="url(#sh)"/>
-        ${dumbbell(48, 166)}
-      </g>
-    </g>
-    <g id="uRlr" style="transform-origin:112px 89px">
-      <rect x="106" y="86" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <circle cx="115" cy="130" r="8" fill="url(#skin)"/>
-      <g id="lRlr" style="transform-origin:115px 130px">
-        <rect x="107" y="126" width="16" height="38" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
-        ${dumbbell(115, 166)}
-      </g>
-    </g>
-  </svg>`;
-  return { svg, initFn: () => startLateralRaise(isFront) };
-}
-
-function startLateralRaise(isFront) {
-  let t=0,last=null,sp=1;
-  const PERIOD=3000;
-  const uL=document.getElementById('uLlr'), lL=document.getElementById('lLlr');
-  const uR=document.getElementById('uRlr'), lR=document.getElementById('lRlr');
-  if (!uL) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    const urA = isFront ? -70*e : 70*e; // frente ou lateral
-    uL.style.transform=`rotate(${isFront?urA:-urA}deg)`;
-    uR.style.transform=`rotate(${isFront?-urA:urA}deg)`;
-    lL.style.transform=`rotate(0deg)`;
-    lR.style.transform=`rotate(0deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── SQUAT ─────────────────────────────────────────────────────────────
-function animSquat() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <g id="sqbody">
-      ${baseFigure({ showLegs: false })}
-      <!-- Pernas animadas -->
-      <g id="thighL" style="transform-origin:71px 170px">
-        <rect x="61" y="170" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-        <g id="shinL" style="transform-origin:71px 220px">
-          <rect x="62" y="220" width="17" height="38" rx="7" fill="#2a2a2a"/>
-          <ellipse cx="70" cy="257" rx="13" ry="6" fill="#222"/>
-        </g>
-      </g>
-      <g id="thighR" style="transform-origin:93px 170px">
-        <rect x="83" y="170" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-        <g id="shinR" style="transform-origin:93px 220px">
-          <rect x="84" y="220" width="17" height="38" rx="7" fill="#222"/>
-          <ellipse cx="92" cy="257" rx="13" ry="6" fill="#1a1a1a"/>
-        </g>
-      </g>
-    </g>
-  </svg>`;
-  return { svg, initFn: startSquatAnim };
-}
-
-function startSquatAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=3400;
-  const body=document.getElementById('sqbody');
-  const thL=document.getElementById('thighL'), thR=document.getElementById('thighR');
-  const shL=document.getElementById('shinL'),  shR=document.getElementById('shinR');
-  if (!body) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const dn=t<0.5?t*2:(1-t)*2, e=ease(dn);
-    // descida: torso desce, coxas abrem, canelas inclinam
-    body.style.transform=`translateY(${40*e}px)`;
-    thL.style.transform=`rotate(${-80*e}deg)`;
-    thR.style.transform=`rotate(${80*e}deg)`;
-    shL.style.transform=`rotate(${90*e}deg)`;
-    shR.style.transform=`rotate(${-90*e}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── LEG PRESS ─────────────────────────────────────────────────────────
-function animLegPress() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <!-- figura deitada / reclinada -->
-    <g transform="translate(0,20)">
-    ${baseFigure({ seated: true, showLegs: false })}
-    <g id="thighLlp" style="transform-origin:71px 148px">
-      <rect x="61" y="148" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <g id="shinLlp" style="transform-origin:71px 198px">
-        <rect x="62" y="198" width="17" height="38" rx="7" fill="#2a2a2a"/>
-      </g>
-    </g>
-    <g id="thighRlp" style="transform-origin:93px 148px">
-      <rect x="83" y="148" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <g id="shinRlp" style="transform-origin:93px 198px">
-        <rect x="84" y="198" width="17" height="38" rx="7" fill="#222"/>
-      </g>
-    </g>
-    <!-- plataforma -->
-    <rect x="30" y="228" width="104" height="8" rx="4" fill="#444"/>
-    </g>
-  </svg>`;
-  return { svg, initFn: startLegPressAnim };
-}
-
-function startLegPressAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=3200;
-  const thL=document.getElementById('thighLlp'), thR=document.getElementById('thighRlp');
-  const shL=document.getElementById('shinLlp'),  shR=document.getElementById('shinRlp');
-  if (!thL) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const dn=t<0.5?t*2:(1-t)*2, e=ease(dn);
-    thL.style.transform=`rotate(${-70*e}deg)`;
-    thR.style.transform=`rotate(${70*e}deg)`;
-    shL.style.transform=`rotate(${90*e}deg)`;
-    shR.style.transform=`rotate(${-90*e}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── LEG EXTENSION ─────────────────────────────────────────────────────
-function animLegExt() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure({ seated: true, showLegs: false })}
-    <!-- coxas fixas -->
-    <rect x="61" y="148" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-    <rect x="83" y="148" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-    <!-- canelas animadas -->
-    <g id="shinLE" style="transform-origin:71px 198px">
-      <rect x="62" y="198" width="17" height="40" rx="7" fill="#2a2a2a"/>
-      <rect x="58" y="234" width="26" height="8" rx="4" fill="#444"/>
-    </g>
-    <g id="shinRE" style="transform-origin:93px 198px">
-      <rect x="84" y="198" width="17" height="40" rx="7" fill="#222"/>
-      <rect x="80" y="234" width="26" height="8" rx="4" fill="#444"/>
-    </g>
-  </svg>`;
-  return { svg, initFn: startLegExtAnim };
-}
-
-function startLegExtAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=3000;
-  const shL=document.getElementById('shinLE'), shR=document.getElementById('shinRE');
-  if (!shL) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    shL.style.transform=`rotate(${-80*e}deg)`;
-    shR.style.transform=`rotate(${80*e}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── LEG CURL ──────────────────────────────────────────────────────────
-function animLegCurl() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <!-- figura deitada de frente -->
-    <ellipse cx="82" cy="30" rx="22" ry="20" fill="url(#skin)"/>
-    <rect x="52" y="48" width="60" height="80" rx="14" fill="#111"/>
-    <rect x="61" y="128" width="20" height="50" rx="9" fill="url(#skin)"/>
-    <rect x="83" y="128" width="20" height="50" rx="9" fill="url(#skinD)"/>
-    <g id="shinLC" style="transform-origin:71px 178px">
-      <rect x="62" y="178" width="17" height="42" rx="7" fill="#2a2a2a"/>
-      <ellipse cx="70" cy="220" rx="12" ry="8" fill="#333"/>
-    </g>
-    <g id="shinRC" style="transform-origin:93px 178px">
-      <rect x="84" y="178" width="17" height="42" rx="7" fill="#222"/>
-      <ellipse cx="92" cy="220" rx="12" ry="8" fill="#333"/>
-    </g>
-    <!-- pad -->
-    <rect id="padLC" x="58" y="176" width="26" height="8" rx="4" fill="#c0392b" opacity="0.7"/>
-    <rect id="padRC" x="80" y="176" width="26" height="8" rx="4" fill="#c0392b" opacity="0.7"/>
-  </svg>`;
-  return { svg, initFn: startLegCurlAnim };
-}
-
-function startLegCurlAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=3000;
-  const shL=document.getElementById('shinLC'), shR=document.getElementById('shinRC');
-  if (!shL) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    shL.style.transform=`rotate(${-110*e}deg)`;
-    shR.style.transform=`rotate(${110*e}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── HINGE (Stiff / Hip Thrust) ────────────────────────────────────────
-function animHinge(nome) {
-  const isHipThrust = nome.includes('Hip Thrust');
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <g id="hingebody" style="transform-origin:82px 155px">
-      <!-- torso inclinado -->
-      <rect x="52" y="90" width="60" height="72" rx="14" fill="#111"/>
-      <rect x="74" y="68" width="16" height="26" rx="7" fill="url(#skin)"/>
-      <ellipse cx="82" cy="52" rx="22" ry="24" fill="url(#skin)"/>
-      <ellipse cx="82" cy="34" rx="21" ry="12" fill="#1a1a1a"/>
-      <rect x="61" y="30" width="42" height="14" rx="6" fill="#1a1a1a"/>
-      <ellipse cx="74" cy="50" rx="4" ry="4.5" fill="#fff"/>
-      <ellipse cx="90" cy="50" rx="4" ry="4.5" fill="#fff"/>
-      <circle cx="75" cy="51" r="2.5" fill="#333"/>
-      <circle cx="91" cy="51" r="2.5" fill="#333"/>
-      <ellipse cx="52" cy="93" rx="13" ry="11" fill="url(#skin)"/>
-      <ellipse cx="112" cy="93" rx="13" ry="11" fill="url(#skin)"/>
-      <!-- braços ao lado -->
-      <rect x="34" y="90" width="18" height="52" rx="9" fill="url(#skin)"/>
-      <rect x="112" y="90" width="18" height="52" rx="9" fill="url(#skinD)"/>
-      ${dumbbell(43, 148)} ${dumbbell(121, 148)}
-    </g>
-    <!-- pernas -->
-    <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)"/>
-    <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)"/>
-    <rect x="62" y="215" width="17" height="40" rx="7" fill="#2a2a2a"/>
-    <rect x="84" y="215" width="17" height="40" rx="7" fill="#222"/>
-    <ellipse cx="70" cy="254" rx="13" ry="6" fill="#222"/>
-    <ellipse cx="92" cy="254" rx="13" ry="6" fill="#1a1a1a"/>
-  </svg>`;
-  return { svg, initFn: () => startHingeAnim(isHipThrust) };
-}
-
-function startHingeAnim(isHipThrust) {
-  let t=0,last=null,sp=1;
-  const PERIOD=3400;
-  const body=document.getElementById('hingebody');
-  if (!body) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const dn=t<0.5?t*2:(1-t)*2, e=ease(dn);
-    const angle = isHipThrust ? -20+40*e : 60*e; // hip thrust sobe, stiff desce
-    body.style.transform=`rotate(${angle}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── CALF RAISE ────────────────────────────────────────────────────────
-function animCalfRaise() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <g id="calfbody">
-      ${baseFigure({ showLegs: false })}
-      <!-- pernas -->
-      <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <!-- canelas com pés -->
-      <g id="shinLcf" style="transform-origin:71px 220px">
-        <rect x="62" y="220" width="17" height="38" rx="7" fill="#2a2a2a"/>
-        <g id="footLcf" style="transform-origin:70px 257px">
-          <ellipse cx="70" cy="257" rx="13" ry="6" fill="#222"/>
-        </g>
-      </g>
-      <g id="shinRcf" style="transform-origin:93px 220px">
-        <rect x="84" y="220" width="17" height="38" rx="7" fill="#222"/>
-        <g id="footRcf" style="transform-origin:92px 257px">
-          <ellipse cx="92" cy="257" rx="13" ry="6" fill="#1a1a1a"/>
-        </g>
-      </g>
-    </g>
-  </svg>`;
-  return { svg, initFn: startCalfRaiseAnim };
-}
-
-function startCalfRaiseAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=2800;
-  const body=document.getElementById('calfbody');
-  if (!body) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    body.style.transform=`translateY(${-18*e}px)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── ADDUCTOR ──────────────────────────────────────────────────────────
-function animAdductor(nome) {
-  const isStanding = nome.includes('em Pé');
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure({ seated: !isStanding })}
-    ${isStanding ? `
-    <!-- perna esquerda animada (adução) -->
-    <g id="legLad" style="transform-origin:71px 170px">
-      <rect x="61" y="170" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <rect x="62" y="218" width="17" height="38" rx="7" fill="#2a2a2a"/>
-      <ellipse cx="70" cy="255" rx="13" ry="6" fill="#222"/>
-    </g>
-    <!-- cabo -->
-    <line id="cableAd" x1="0" y1="195" x2="61" y2="195" stroke="#888" stroke-width="2.5" stroke-linecap="round"/>
-    ` : `
-    <!-- pernas sentado — coxas abrem/fecham -->
-    <g id="thighLad" style="transform-origin:71px 148px">
-      <rect x="61" y="148" width="20" height="50" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-    </g>
-    <g id="thighRad" style="transform-origin:93px 148px">
-      <rect x="83" y="148" width="20" height="50" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-    </g>
-    <!-- pad da máquina -->
-    <rect x="52" y="168" width="16" height="8" rx="4" fill="#444"/>
-    <rect x="96" y="168" width="16" height="8" rx="4" fill="#444"/>
-    `}
-  </svg>`;
-  return { svg, initFn: () => startAdductorAnim(isStanding) };
-}
-
-function startAdductorAnim(isStanding) {
-  let t=0,last=null,sp=1;
-  const PERIOD=3000;
-  if (isStanding) {
-    const leg=document.getElementById('legLad');
-    if (!leg) return;
-    function frame(ts) {
-      if (!last) last=ts;
-      t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-      const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-      leg.style.transform=`rotate(${-25*e}deg)`;
-      animRAF=requestAnimationFrame(frame);
+  function surface(points,normals,indices){return {p:new Float32Array(points),n:new Float32Array(normals),i:new Uint16Array(indices)};}
+  // Perfis transversais independentes dão forma aos músculos, ao tronco e ao rosto.
+  function loft(rings,slices=16){
+    const p=[],n=[],ix=[];
+    for(let j=0;j<rings.length;j++){
+      const [h,rx,rz,offset=0]=rings[j], prev=rings[Math.max(0,j-1)], next=rings[Math.min(rings.length-1,j+1)];
+      for(let i=0;i<slices;i++){
+        const a=i*2*Math.PI/slices,c=Math.cos(a),s=Math.sin(a);
+        p.push(rx*c,h,rz*s+offset);
+        const tangent=[-rx*s,0,rz*c], rise=[(next[1]-prev[1])*c,next[0]-prev[0],(next[2]-prev[2])*s+(next[3]||0)-(prev[3]||0)];
+        n.push(...unit(cross(rise,tangent)));
+        if(j){const k=(j-1)*slices+i,l=(j-1)*slices+(i+1)%slices;ix.push(k,k+slices,l,l,k+slices,l+slices);}
+      }
     }
-    animRAF=requestAnimationFrame(frame);
-  } else {
-    const tL=document.getElementById('thighLad'), tR=document.getElementById('thighRad');
-    if (!tL) return;
-    function frame(ts) {
-      if (!last) last=ts;
-      t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-      const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-      // aberto → fechado
-      tL.style.transform=`rotate(${20-20*e}deg)`;
-      tR.style.transform=`rotate(${-(20-20*e)}deg)`;
-      animRAF=requestAnimationFrame(frame);
+    for(const j of [0,rings.length-1]){
+      const normal=j?Y:[0,-1,0],base=p.length/3, ring=rings[j];
+      p.push(0,ring[0],ring[3]||0);n.push(...normal);
+      for(let i=0;i<slices;i++){const k=(j*slices+i)*3;p.push(p[k],p[k+1],p[k+2]);n.push(...normal);}
+      for(let i=0;i<slices;i++){const k=base+1+i,l=base+1+(i+1)%slices;ix.push(base,j?l:k,j?k:l);}
     }
-    animRAF=requestAnimationFrame(frame);
+    return surface(p,n,ix);
   }
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── SHRUG ─────────────────────────────────────────────────────────────
-function animShrug() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <g id="shrugbody">
-      ${baseFigure()}
-      <!-- braços ao lado com halteres -->
-      <rect x="34" y="90" width="18" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <rect x="112" y="90" width="18" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      ${dumbbell(43, 148)} ${dumbbell(121, 148)}
-    </g>
-  </svg>`;
-  return { svg, initFn: startShrugAnim };
-}
-
-function startShrugAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=2600;
-  const body=document.getElementById('shrugbody');
-  if (!body) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    body.style.transform=`translateY(${-16*e}px)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── FLY ───────────────────────────────────────────────────────────────
-function animFly() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure({ seated: true })}
-    <g id="uLfly" style="transform-origin:52px 69px">
-      <rect x="40" y="66" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <circle cx="49" cy="110" r="8" fill="url(#skinD)"/>
-      <g id="lLfly" style="transform-origin:49px 110px">
-        <rect x="40" y="106" width="16" height="36" rx="7" fill="url(#skin)" filter="url(#sh)"/>
-        <!-- cabo -->
-        <line x1="49" y1="142" x2="10" y2="90" stroke="#888" stroke-width="2" stroke-linecap="round"/>
-      </g>
-    </g>
-    <g id="uRfly" style="transform-origin:112px 69px">
-      <rect x="106" y="66" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <circle cx="115" cy="110" r="8" fill="url(#skin)"/>
-      <g id="lRfly" style="transform-origin:115px 110px">
-        <rect x="107" y="106" width="16" height="36" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
-        <line x1="115" y1="142" x2="154" y2="90" stroke="#888" stroke-width="2" stroke-linecap="round"/>
-      </g>
-    </g>
-  </svg>`;
-  return { svg, initFn: startFlyAnim };
-}
-
-function startFlyAnim() {
-  let t=0,last=null,sp=1;
-  const PERIOD=3200;
-  const uL=document.getElementById('uLfly'), uR=document.getElementById('uRfly');
-  if (!uL) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    // abertos → fechados no centro
-    uL.style.transform=`rotate(${60-60*e}deg)`;
-    uR.style.transform=`rotate(${-(60-60*e)}deg)`;
-    animRAF=requestAnimationFrame(frame);
-  }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── CRUNCH ────────────────────────────────────────────────────────────
-function animCrunch(nome) {
-  const isLegRaise = nome.includes('Leg Raise');
-  const isRotation = nome.includes('Russian') || nome.includes('Lateral') || nome.includes('Woodchop');
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <g id="crunchbody" style="transform-origin:82px 160px">
-      <!-- figura reclinada / deitada -->
-      <rect x="52" y="110" width="60" height="60" rx="14" fill="#111"/>
-      <rect x="74" y="90" width="16" height="24" rx="7" fill="url(#skin)"/>
-      <ellipse cx="82" cy="76" rx="22" ry="20" fill="url(#skin)"/>
-      <ellipse cx="82" cy="60" rx="21" ry="11" fill="#1a1a1a"/>
-      <ellipse cx="74" cy="74" rx="4" ry="4" fill="#fff"/>
-      <ellipse cx="90" cy="74" rx="4" ry="4" fill="#fff"/>
-      <circle cx="75" cy="75" r="2" fill="#333"/>
-      <circle cx="91" cy="75" r="2" fill="#333"/>
-      <ellipse cx="52" cy="113" rx="12" ry="10" fill="url(#skin)"/>
-      <ellipse cx="112" cy="113" rx="12" ry="10" fill="url(#skin)"/>
-      <rect x="34" y="110" width="18" height="44" rx="9" fill="url(#skin)"/>
-      <rect x="112" y="110" width="18" height="44" rx="9" fill="url(#skinD)"/>
-      <rect x="54" y="168" width="56" height="16" rx="8" fill="#1a1a2e"/>
-    </g>
-    ${isLegRaise ? `
-    <g id="legsLR">
-      <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <rect x="62" y="215" width="17" height="38" rx="7" fill="#2a2a2a"/>
-      <rect x="84" y="215" width="17" height="38" rx="7" fill="#222"/>
-    </g>
-    ` : `
-    <rect x="61" y="168" width="20" height="52" rx="9" fill="url(#skin)"/>
-    <rect x="83" y="168" width="20" height="52" rx="9" fill="url(#skinD)"/>
-    <rect x="62" y="215" width="17" height="38" rx="7" fill="#2a2a2a"/>
-    <rect x="84" y="215" width="17" height="38" rx="7" fill="#222"/>
-    `}
-  </svg>`;
-  return { svg, initFn: () => startCrunchAnim(isLegRaise, isRotation) };
-}
-
-function startCrunchAnim(isLegRaise, isRotation) {
-  let t=0,last=null,sp=1;
-  const PERIOD=3000;
-  const body=document.getElementById('crunchbody');
-  const legs=document.getElementById('legsLR');
-  if (!body) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    if (isLegRaise && legs) {
-      legs.style.transform=`rotate(${-70*e}deg) translateY(${-10*e}px)`;
-      legs.style.transformOrigin='82px 180px';
-    } else if (isRotation) {
-      body.style.transform=`rotate(${20*(t<0.5?1:-1)*e}deg)`;
-    } else {
-      body.style.transform=`rotate(${-25*e}deg)`;
-      body.style.transformOrigin='82px 170px';
+  function roundedBox(){
+    const p=[],n=[],ix=[],cuts=[-1,-.82,.82,1];
+    for(let d=0;d<3;d++) for(const sign of [-1,1]){
+      const b=p.length/3;
+      for(const v of cuts) for(const u of cuts){
+        const q=[0,0,0];q[d]=sign;q[(d+1)%3]=u;q[(d+2)%3]=v;
+        const inner=q.map(a=>clamp(a,-.82,.82)),normal=unit(sub(q,inner));
+        p.push(...add(inner,mul(normal,.18)));n.push(...normal);
+      }
+      for(let j=0;j<3;j++)for(let i=0;i<3;i++){const k=b+j*4+i;if(sign>0)ix.push(k,k+1,k+4,k+1,k+5,k+4);else ix.push(k,k+4,k+1,k+1,k+4,k+5);}
     }
-    animRAF=requestAnimationFrame(frame);
+    return surface(p,n,ix);
   }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
-
-// ── PLANK ─────────────────────────────────────────────────────────────
-function animPlank(nome) {
-  const isLateral = nome.includes('Lateral');
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    <!-- figura em prancha (lado) -->
-    <g id="plankbody" style="transform-origin:82px 170px">
-      <ellipse cx="40" cy="115" rx="20" ry="20" fill="url(#skin)"/>
-      <ellipse cx="40" cy="100" rx="20" ry="10" fill="#1a1a1a"/>
-      <rect x="55" y="108" width="80" height="40" rx="14" fill="#111"/>
-      <rect x="130" y="145" width="30" height="14" rx="7" fill="url(#skin)"/>
-      <rect x="55" y="148" width="80" height="38" rx="12" fill="#1a1a2e"/>
-      <rect x="130" y="183" width="30" height="14" rx="7" fill="url(#skin)"/>
-      <!-- cotovelo/mão de apoio -->
-      <ellipse cx="58" cy="150" rx="10" ry="8" fill="url(#skin)"/>
-      <rect x="40" y="155" width="20" height="12" rx="6" fill="url(#skin)"/>
-      <!-- respiração — core pulse sutil -->
-      <ellipse id="corePulse" cx="95" cy="128" rx="20" ry="10" fill="#e74c3c" opacity="0.1"/>
-    </g>
-  </svg>`;
-  return { svg, initFn: () => startPlankAnim(isLateral) };
-}
-
-function startPlankAnim(isLateral) {
-  let t=0,last=null,sp=1;
-  const PERIOD=4000;
-  const core=document.getElementById('corePulse');
-  const body=document.getElementById('plankbody');
-  if (!core) return;
-  function frame(ts) {
-    if (!last) last=ts;
-    t+=(ts-last)*sp/PERIOD; last=ts; t%=1;
-    const up=t<0.5?t*2:(1-t)*2, e=ease(up);
-    // respiração (core pulsa suavemente)
-    core.style.opacity = 0.1 + 0.3*e;
-    core.style.transform = `scale(${1 + 0.15*e})`;
-    if (isLateral) body.style.transform=`translateY(${-5*e}px)`;
-    animRAF=requestAnimationFrame(frame);
+  const ballRings=Array.from({length:11},(_,i)=>{const a=-Math.PI/2+i*Math.PI/10;return [Math.sin(a),Math.max(.001,Math.cos(a)),Math.max(.001,Math.cos(a))];});
+  const meshes={
+    ball:loft(ballRings,16), box:roundedBox(),
+    tube:loft([[-1,.92,.92],[-.90,1,1],[.90,1,1],[1,.92,.92]],14),
+    hex:loft([[-1,.86,.86],[-.83,1,1],[.83,1,1],[1,.86,.86]],8),
+    torso:loft([[0,.133,.093,-.012],[.07,.145,.10,-.012],[.28,.145,.101],[.48,.168,.112],[.66,.193,.131,.010],[.78,.208,.135,.009],[.88,.211,.116],[.95,.173,.089],[1,.073,.060]],24),
+    shorts:loft([[-.07,.137,.089,-.012],[-.04,.156,.112,-.018],[.01,.165,.118,-.018],[.07,.150,.103,-.012],[.10,.141,.096,-.009]],20),
+    head:loft([[-.105,.037,.048,.024],[-.089,.061,.071,.016],[-.059,.073,.085,.008],[-.014,.083,.093,.003],[.025,.084,.093],[.062,.081,.090,-.004],[.087,.067,.077,-.005],[.104,.038,.047,-.006],[.109,.009,.014]],22),
+    hair:loft([[-.014,.072,.077,-.014],[.014,.085,.092,-.005],[.049,.087,.098,-.006],[.081,.075,.09,-.006],[.104,.052,.065,-.010],[.115,.016,.027,-.015]],20),
+    upperArm:loft([[0,.041,.045],[.1,.060,.061],[.25,.062,.060],[.42,.051,.056],[.58,.052,.057,.006],[.72,.048,.051,.005],[.9,.034,.036],[1,.033,.034]]),
+    forearm:loft([[0,.035,.035],[.15,.044,.045],[.30,.046,.043],[.49,.040,.039],[.76,.030,.030],[1,.022,.025]]),
+    thigh:loft([[0,.080,.09],[.20,.093,.098],[.42,.083,.086],[.68,.070,.075,.006],[.87,.054,.060],[1,.045,.051]]),
+    shortsLeg:loft([[0,.087,.097],[.30,.097,.106],[.70,.094,.101],[1,.086,.092]]),
+    calf:loft([[0,.047,.049],[.16,.050,.053],[.34,.056,.066,-.009],[.46,.050,.060,-.010],[.70,.034,.041,-.006],[1,.027,.031]]),
+    shoe:loft([[0,.047,.094],[.19,.051,.119,.012],[.4,.051,.122,.014],[.62,.047,.105,.006],[.83,.038,.064,-.024],[1,.030,.044,-.034]],16)
+  };
+  const pal={skin:'#c68a6a', skinWarm:'#bd8063', lips:'#985f51', hair:'#302a29', eyes:'#3a3030', top:'#207775', trim:'#9cc9b9', shorts:'#26374a', hem:'#374e61', shoe:'#ebe6d7',sole:'#687575', lace:'#f8f2e3', frame:'#485e66', dark:'#32434a', joint:'#859393', silver:'#acb9b8', pad:'#394853', seam:'#607380', weight:'#34454d', hub:'#a1aeac', move:'#b56742', cable:'#3c5359', mat:'#849b94'};
+  function item(list,m,o,x,y,z,col){list.push({m,o,x,y,z,col});}
+  function shape(list,m,o,b,w,h,d,col){item(list,m,o,mul(b.x,w),mul(b.y,h),mul(b.z,d),col);}
+  const world={x:X,y:Y,z:Z};
+  function block(list,o,w,h,d,col,b=world){shape(list,meshes.box,o,b,w/2,h/2,d/2,col);}
+  function blob(list,o,b,rx,ry,rz,col){shape(list,meshes.ball,o,b,rx,ry,rz,col);}
+  function rod(list,a,b,r,col,r2=r,mesh=meshes.tube,side=X){
+    const v=along(a,b,side);shape(list,mesh,lerp(a,b,.5),v,r,length(sub(b,a))*.5,r2,col);
   }
-  animRAF=requestAnimationFrame(frame);
-  window._animSpeed = s => { sp=s; };
-}
+  function beam(list,a,b,w,d,col){const v=along(a,b);block(list,lerp(a,b,.5),w,length(sub(b,a)),d,col,v);}
+  function segment(list,m,a,b,side,col){const v=along(a,b,side);shape(list,m,a,v,1,length(sub(b,a)),1,col);}
+  function axle(list,c,axis,half,r,col,mesh=meshes.tube){rod(list,add(c,mul(axis,-half)),add(c,mul(axis,half)),r,col,r,mesh);}
 
-// ── GENERIC ───────────────────────────────────────────────────────────
-function animGeneric() {
-  const svg = `<svg id="animsvg" viewBox="0 0 164 260" width="164" height="260" xmlns="http://www.w3.org/2000/svg">
-    ${SVG_DEFS}
-    ${baseFigure()}
-    <g id="genL"><g id="genUL" style="transform-origin:52px 89px">
-      <rect x="40" y="86" width="18" height="44" rx="9" fill="url(#skin)" filter="url(#sh)"/>
-      <circle cx="49" cy="130" r="8" fill="url(#skinD)"/>
-      <g id="genLL" style="transform-origin:49px 130px">
-        <rect x="40" y="126" width="16" height="38" rx="7" fill="url(#skin)" filter="url(#sh)"/>
-        ${dumbbell(48, 166)}
-      </g>
-    </g></g>
-    <g id="genR"><g id="genUR" style="transform-origin:112px 89px">
-      <rect x="106" y="86" width="18" height="44" rx="9" fill="url(#skinD)" filter="url(#sh)"/>
-      <circle cx="115" cy="130" r="8" fill="url(#skin)"/>
-      <g id="genLR" style="transform-origin:115px 130px">
-        <rect x="107" y="126" width="16" height="38" rx="7" fill="url(#skinD)" filter="url(#sh)"/>
-        ${dumbbell(115, 166)}
-      </g>
-    </g></g>
-  </svg>`;
-  return { svg, initFn: startCurlAnim }; // reutiliza lógica de curl como fallback
-}
-
-// ─── INFO MODAL com animação ──────────────────────────────────────────
-function showInfo(i) {
-  const e = (EX[currentGrupo] || [])[i];
-  if (!e) return;
-
-  // para animação anterior
-  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
-
-  const ms = MUSCLES[e.nome] || { p: [], s: [] };
-  const pTags = ms.p.map(m=>`<span class="tag p">${m}</span>`).join('');
-  const sTags = ms.s.map(m=>`<span class="tag s">${m}</span>`).join('');
-
-  const pattern = getMovPattern(currentGrupo, e.nome);
-  const { svg } = buildAnimSVG(pattern, e.nome);
-
-  document.getElementById('modal-title').textContent = e.nome;
-  document.getElementById('modal-sub').textContent   = currentGrupo + ' · ' + e.metodo;
-  document.getElementById('modal-rows').innerHTML = `
-    <div style="background:#f8f8f8;border-radius:10px;display:flex;justify-content:center;align-items:flex-end;height:220px;margin-bottom:14px;overflow:hidden;position:relative">
-      ${svg}
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">${pTags}${sTags}</div>
-    <div style="display:flex;gap:8px;margin-bottom:12px">
-      <button class="modal-close" style="background:#f0f0f0;color:#333;flex:1;padding:8px" onclick="toggleAnimModal()">⏸</button>
-      <button class="modal-close" style="background:#f0f0f0;color:#333;flex:1;padding:8px" onclick="setAnimSpeed(1)">1×</button>
-      <button class="modal-close" style="background:#f0f0f0;color:#333;flex:1;padding:8px" onclick="setAnimSpeed(0.5)">0.5×</button>
-    </div>
-    <div class="modal-row"><span>Reps alvo</span><span>${e.reps}</span></div>
-    <div class="modal-row"><span>RIR</span><span>${e.rir}</span></div>
-    <div class="modal-row"><span>Método</span><span>${e.metodo}</span></div>`;
-  document.getElementById('modal-note').textContent = e.nota;
-  document.getElementById('modal').classList.add('open');
-
-  // inicia animação após render
-  const { initFn } = buildAnimSVG(pattern, e.nome);
-  setTimeout(initFn, 60);
-}
-
-let _animPaused = false;
-function toggleAnimModal() {
-  _animPaused = !_animPaused;
-  if (_animPaused && animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
-  else if (!_animPaused) {
-    const pattern = getMovPattern(currentGrupo, (EX[currentGrupo]||[])[0]?.nome||'');
-    // re-init — simples: só chama a função de init guardada em closure
-    // em vez de recriar, basta o utilizador fechar e reabrir
+  const colorCache=new Map();
+  function rgb(col){
+    if(!colorCache.has(col)){const n=parseInt(col.slice(1),16);colorCache.set(col,[(n>>16)/255,(n>>8&255)/255,(n&255)/255]);}
+    return colorCache.get(col);
   }
-}
-function setAnimSpeed(s) { if (window._animSpeed) window._animSpeed(s); }
+  function camera(yaw,elevation){
+    return {right:[cos(yaw),0,-sin(yaw)], up:[-sin(yaw)*sin(elevation),cos(elevation),-cos(yaw)*sin(elevation)], eye:[sin(yaw)*cos(elevation),sin(elevation),cos(yaw)*cos(elevation)]};
+  }
+  function toWorld(o,x,y,z){return local(o.o,o.x,o.y,o.z,x,y,z);}
+  function frameBounds(samples,view){
+    let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity;
+    for(const scene of samples)for(const o of scene){
+      if(!o.m.box){
+        const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],p=o.m.p;
+        for(let i=0;i<p.length;i++){const j=i%3;lo[j]=Math.min(lo[j],p[i]);hi[j]=Math.max(hi[j],p[i]);}
+        o.m.box=[];for(const x of [lo[0],hi[0]])for(const y of [lo[1],hi[1]])for(const z of [lo[2],hi[2]])o.m.box.push([x,y,z]);
+      }
+      for(const v of o.m.box){
+        const p=toWorld(o,...v),x=dot(p,view.right),y=dot(p,view.up);
+        x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+      }
+    }
+    return {cx:(x0+x1)/2,cy:(y0+y1)/2,w:(x1-x0)*1.12,h:(y1-y0)*1.12};
+  }
+  function gpuRenderer(canvas){
+    const gl=canvas.getContext('webgl',{alpha:true,antialias:true,premultipliedAlpha:true,powerPreference:'low-power'});
+    if(!gl)return null;
+    const vs='attribute vec3 aP,aN; uniform mat4 model; uniform vec3 right,up; uniform mediump vec3 eye; uniform vec4 fit; uniform mediump float shadow; varying mediump vec3 norm; varying mediump vec2 uv; void main(){vec3 p=(model*vec4(aP,1.)).xyz;gl_Position=vec4((dot(p,right)-fit.x)*fit.z,(dot(p,up)-fit.y)*fit.w,-dot(p,eye)*.15,1.);vec3 x=model[0].xyz,y=model[1].xyz,z=model[2].xyz;norm=normalize(x*aN.x/max(dot(x,x),.00000001)+y*aN.y/max(dot(y,y),.00000001)+z*aN.z/max(dot(z,z),.00000001));uv=aP.xz;}';
+    const fs='precision mediump float; uniform vec3 color; uniform mediump vec3 eye; uniform mediump float shadow; varying mediump vec3 norm; varying mediump vec2 uv; void main(){if(shadow>0.){float a=shadow*pow(max(0.,1.-dot(uv,uv)),2.);gl_FragColor=vec4(color*a,a);return;}vec3 n=normalize(norm),l=normalize(vec3(-.46,.86,.54));float light=.69+.32*max(0.,dot(n,l))+.07*n.y+.055*max(dot(n,eye),0.);float shine=.026*pow(max(0.,dot(n,normalize(l+eye))),14.);gl_FragColor=vec4(color*light+vec3(shine),1.);}';
+    function compile(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
+    const program=gl.createProgram();
+    const vert=compile(gl.VERTEX_SHADER,vs),frag=compile(gl.FRAGMENT_SHADER,fs);
+    gl.attachShader(program,vert);gl.attachShader(program,frag);gl.linkProgram(program);
+    gl.deleteShader(vert);gl.deleteShader(frag);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+    gl.useProgram(program);
+    const u={};for(const k of ['model','right','up','eye','fit','shadow','color'])u[k]=gl.getUniformLocation(program,k);
+    const attrP=gl.getAttribLocation(program,'aP'),attrN=gl.getAttribLocation(program,'aN');
+    gl.enableVertexAttribArray(attrP);gl.enableVertexAttribArray(attrN);
+    gl.clearColor(0,0,0,0);gl.enable(gl.DEPTH_TEST);
+    const buffers=new Map(), matrix=new Float32Array(16);matrix[15]=1;
+    let bound=null;
+    function bind(m){
+      if(bound===m)return;
+      if(!buffers.has(m)){
+        const vertData=new Float32Array(m.p.length*2);
+        for(let k=0;k<m.p.length;k+=3){vertData.set(m.p.subarray(k,k+3),k*2);vertData.set(m.n.subarray(k,k+3),k*2+3);}
+        const vb=gl.createBuffer(),ib=gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,vertData,gl.STATIC_DRAW);
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.i,gl.STATIC_DRAW);
+        buffers.set(m,[vb,ib]);
+      }
+      const [vb,ib]=buffers.get(m);gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);
+      gl.vertexAttribPointer(attrP,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(attrN,3,gl.FLOAT,false,24,12);bound=m;
+    }
+    function draw(m,o,x,y,z,col){
+      bind(m);matrix.set(x,0);matrix.set(y,4);matrix.set(z,8);matrix.set(o,12);
+      gl.uniformMatrix4fv(u.model,false,matrix);gl.uniform3fv(u.color,rgb(col));
+      gl.drawElements(gl.TRIANGLES,m.i.length,gl.UNSIGNED_SHORT,0);
+    }
+    return {rate:40,render(scene,cam,f){
+      const w=canvas.width,h=canvas.height,scale=Math.min(w/f.w,h/f.h);
+      gl.viewport(0,0,w,h);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+      gl.uniform3fv(u.right,cam.right);gl.uniform3fv(u.up,cam.up);gl.uniform3fv(u.eye,cam.eye);
+      gl.uniform4f(u.fit,f.cx,f.cy,2*scale/w,2*scale/h);
+      gl.disable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);
+      for(const [x,z,rx,rz,a] of scene.shadows){gl.uniform1f(u.shadow,a);draw(shadowQuad,[x,.002,z],[rx,0,0],Y,[0,0,rz],'#354d4c');}
+      gl.disable(gl.BLEND);gl.enable(gl.DEPTH_TEST);gl.uniform1f(u.shadow,0);
+      for(const o of scene)draw(o.m,o.o,o.x,o.y,o.z,o.col);
+    }};
+  }
+  const shadowQuad=surface([-1,0,-1,-1,0,1,1,0,-1,1,0,1],[0,1,0,0,1,0,0,1,0,0,1,0],[0,1,2,2,1,3]);
+  // Buffer de profundidade também no modo 2D, para que os cabos e as mãos se ocultem corretamente.
+  function softwareRenderer(canvas){
+    const ctx=canvas.getContext('2d'),light=unit([-.46,.86,.54]),projected=new Map();
+    let raster,depth;
+    return {rate:24,render(scene,cam,f){
+      const w=canvas.width,h=canvas.height,s=Math.min(w/f.w,h/f.h),ox=w/2-s*f.cx,oy=h/2+s*f.cy;
+      if(!raster||raster.width!==w||raster.height!==h){raster=ctx.createImageData(w,h);depth=new Float32Array(w*h);}
+      const pixels=raster.data;pixels.fill(0);depth.fill(-Infinity);
+      for(const [x,z,rx,rz,a] of scene.shadows){
+        const c=[x,.002,z],cx=ox+s*dot(c,cam.right),cy=oy-s*dot(c,cam.up);
+        const ax=s*cam.right[0]*rx,ay=-s*cam.up[0]*rx,bx=s*cam.right[2]*rz,by=-s*cam.up[2]*rz,det=ax*by-bx*ay;
+        if(Math.abs(det)<.01)continue;
+        const rw=Math.hypot(ax,bx),rh=Math.hypot(ay,by),x0=Math.max(0,Math.floor(cx-rw)),x1=Math.min(w-1,Math.ceil(cx+rw)),y0=Math.max(0,Math.floor(cy-rh)),y1=Math.min(h-1,Math.ceil(cy+rh));
+        for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){
+          const dx=px-cx,dy=py-cy,u=(dx*by-dy*bx)/det,v=(dy*ax-dx*ay)/det,q=1-u*u-v*v;
+          if(q<=0)continue;const k=4*(py*w+px),alpha=a*q*q;
+          pixels[k]=53;pixels[k+1]=77;pixels[k+2]=76;pixels[k+3]+=alpha*(255-pixels[k+3]);
+        }
+      }
+      const halfway=unit(add(light,cam.eye));
+      for(const o of scene){
+        const m=o.m,p=m.p,n=m.n,ix=m.i,base=rgb(o.col).map(v=>v*255);
+        if(!projected.has(m))projected.set(m,new Float32Array(p.length/3*4));
+        const v=projected.get(m),ux=mul(o.x,1/Math.max(1e-10,dot(o.x,o.x))),uy=mul(o.y,1/Math.max(1e-10,dot(o.y,o.y))),uz=mul(o.z,1/Math.max(1e-10,dot(o.z,o.z)));
+        for(let i=0,k=0;i<p.length;i+=3,k+=4){
+          const q=toWorld(o,p[i],p[i+1],p[i+2]),nn=unit(local(O,ux,uy,uz,n[i],n[i+1],n[i+2]));
+          v[k]=ox+s*dot(q,cam.right);v[k+1]=oy-s*dot(q,cam.up);v[k+2]=dot(q,cam.eye);
+          v[k+3]=.69+.32*Math.max(0,dot(nn,light))+.07*nn[1]+.055*Math.max(0,dot(nn,cam.eye))+.022*Math.pow(Math.max(0,dot(nn,halfway)),14);
+        }
+        for(let k=0;k<ix.length;k+=3){
+          const a=ix[k]*4,b=ix[k+1]*4,c=ix[k+2]*4;
+          const ax=v[a],ay=v[a+1],dx=v[b]-ax,dy=v[b+1]-ay,ex=v[c]-ax,ey=v[c+1]-ay,det=dx*ey-dy*ex;
+          if(det>=-.0001)continue;
+          const minx=Math.max(0,Math.ceil(Math.min(ax,v[b],v[c])-.5)),maxx=Math.min(w-1,Math.floor(Math.max(ax,v[b],v[c])-.5));
+          const miny=Math.max(0,Math.ceil(Math.min(ay,v[b+1],v[c+1])-.5)),maxy=Math.min(h-1,Math.floor(Math.max(ay,v[b+1],v[c+1])-.5));
+          const du=ey/det,dv=-dy/det,dz1=v[b+2]-v[a+2],dz2=v[c+2]-v[a+2],dl1=v[b+3]-v[a+3],dl2=v[c+3]-v[a+3];
+          for(let py=miny;py<=maxy;py++){
+            const by=py+.5-ay,bx=minx+.5-ax;
+            let u=(bx*ey-by*ex)/det,ww=(dx*by-dy*bx)/det,at=py*w+minx;
+            for(let px=minx;px<=maxx;px++,at++,u+=du,ww+=dv){
+              if(u<-.00001||ww<-.00001||u+ww>1.00001)continue;
+              const z=v[a+2]+u*dz1+ww*dz2;if(z<=depth[at])continue;
+              depth[at]=z;const lit=v[a+3]+u*dl1+ww*dl2,i=at*4;
+              pixels[i]=base[0]*lit;pixels[i+1]=base[1]*lit;pixels[i+2]=base[2]*lit;pixels[i+3]=255;
+            }
+          }
+        }
+      }
+      ctx.putImageData(raster,0,0);
+    }};
+  }
 
-function closeModal(ev) { if (ev.target === document.getElementById('modal')) closeModalBtn(); }
-function closeModalBtn() {
-  if (animRAF) { cancelAnimationFrame(animRAF); animRAF = null; }
-  document.getElementById('modal').classList.remove('open');
+  const upperLength=.302, lowerLength=.326, thighLength=.437, shinLength=.425;
+  const lowerTorso=loft([[0,.133,.093,-.012],[.07,.145,.100,-.012],[.21,.144,.101],[.29,.146,.102]],24);
+  const ribcage=loft([[0,.146,.102],[.19,.168,.112],[.37,.193,.131,.010],[.49,.208,.135,.009],[.59,.211,.116],[.66,.173,.089],[.71,.073,.060]],24);
+  function torsoPoint(p,x,h,z){
+    const waist=add(p.base,mul(p.lumbar.y,.14));
+    return h<.14?local(p.base,p.lumbar.x,p.lumbar.y,p.lumbar.z,x,h,z):local(waist,p.b.x,p.b.y,p.b.z,x,h-.14,z);
+  }
+  function armFK(l,upper,lower){
+    l.elbow=add(l.shoulder,mul(unit(upper),upperLength));
+    l.grip=add(l.elbow,mul(unit(lower),lowerLength));l.wrist=null;
+  }
+  function armTo(l,target,pole){
+    [l.elbow,l.grip]=reach(l.shoulder,target,pole,upperLength,lowerLength);l.wrist=null;
+  }
+  function legTo(l,target,pole=Z){
+    [l.knee,l.ankle]=reach(l.hip,target,pole,thighLength,shinLength);
+  }
+  function legFK(l,thigh,shin){
+    l.knee=add(l.hip,mul(unit(thigh),thighLength));l.ankle=add(l.knee,mul(unit(shin),shinLength));
+  }
+  function footAngle(l,deg,yaw=0){l.shoe=axes(deg,yaw);}
+  function athlete(root,tilt=0,options={}){
+    const b=options.frame||axes(tilt,options.yaw||0,options.bend||0),lumbar=options.lumbar||b;
+    const hips=options.hips||lumbar;
+    const p={root,b,lumbar,hips,base:add(root,mul(lumbar.y,.039)),head:options.head||b,limbs:[]};
+    for(const s of [-1,1]){
+      const l={s,hip:add(root,mul(hips.x,s*.098)),shoulder:torsoPoint(p,s*.194,.414+(options.lift||0),.005),shoe:world,handAxis:X};
+      legTo(l,[s*.153,.095,.07], [s*.12,0,1]);
+      armFK(l,[s*.18,-1,-.01],[s*.02,-1,.19]);p.limbs.push(l);
+    }
+    return p;
+  }
+  function seated(y=.535,tilt=-8,z=0,options={}){
+    const p=athlete([0,y,z],tilt,options);
+    if(!options.head&&tilt < -16)p.head=axes(tilt*.46);
+    for(const l of p.limbs)legTo(l,[l.s*.159,.095,z+.49],[l.s*.06,.15,1]);
+    return p;
+  }
+  function relative(p,l,x,h,z){return torsoPoint(p,l.s*x,h,z);}
+  function human(list,p){
+    const b=p.b,head=p.head;
+    if(p.lumbar===b)shape(list,meshes.torso,p.base,b,1,.485,1,pal.top);
+    else{
+      shape(list,lowerTorso,p.base,p.lumbar,1,.485,1,pal.top);
+      shape(list,ribcage,torsoPoint(p,0,.139,0),b,1,.485,1,pal.top);
+    }
+    shape(list,meshes.shorts,p.root,p.hips,1,1,1,pal.shorts);
+    const neck=torsoPoint(p,0,.497,0);
+    for(const l of p.limbs){
+      const s=l.s,inner=torsoPoint(p,s*.047,.497,-.002),outer=add(l.shoulder,[0,.006,0]),v=along(inner,outer,p.b.z);
+      blob(list,lerp(inner,outer,.55),v,.049,length(sub(outer,inner))*.58,.039,pal.top);
+      const points=[[.136,.055,.034],[.151,.194,.046],[.176,.298,.061],[.186,.377,.069]];
+      for(let j=1;j<points.length;j++){
+        const a=points[j-1],z=points[j];rod(list,torsoPoint(p,s*a[0],a[1],a[2]),torsoPoint(p,s*z[0],z[1],z[2]),.003,pal.trim);
+      }
+    }
+    blob(list,neck,b,.069,.032,.066,pal.trim);
+    rod(list,torsoPoint(p,0,.498,.003),add(neck,mul(head.y,.102)),.052,pal.skin,.056,meshes.tube,b.x);
+    const hc=add(add(neck,mul(head.y,.153)),mul(head.z,.011));
+    const face=(x,y,z)=>local(hc,head.x,head.y,head.z,x,y,z);
+    shape(list,meshes.head,hc,head,1,1,1,pal.skin);
+    // A inclinação da linha do cabelo mantém a testa e as orelhas visíveis.
+    const hairBasis={x:head.x,y:unit(add(head.y,mul(head.z,-.31))),z:unit(add(head.z,mul(head.y,.31)))};
+    shape(list,meshes.hair,face(0,.005,-.004),hairBasis,1,1,1,pal.hair);
+    for(const s of [-1,1]){
+      blob(list,face(s*.074,.012,-.022),head,.010,.030,.037,pal.hair);
+      const temple=face(s*.072,.022,.047),fringe=face(s*.040,.047,.077);
+      rod(list,temple,fringe,.009,pal.hair);
+    }
+    for(const s of [-1,1]){
+      blob(list,face(s*.079,-.008,-.002),head,.012,.022,.014,pal.skinWarm);
+      blob(list,face(s*.032,.005,.086),head,.012,.0045,.004,'#d7c6b3');
+      blob(list,face(s*.031,.005,.090),head,.0048,.0043,.0028,pal.eyes);
+      rod(list,face(s*.016,.021,.089),face(s*.047,.019,.079),.0035,pal.hair);
+    }
+    blob(list,face(0,-.018,.094),head,.012,.024,.016,pal.skinWarm);
+    blob(list,face(0,-.055,.087),head,.021,.003,.004,pal.lips);
+    for(const l of p.limbs){
+      const s=l.s,side=b.x;
+      segment(list,meshes.thigh,l.hip,l.knee,p.hips.x,pal.skin);
+      segment(list,meshes.shortsLeg,l.hip,lerp(l.hip,l.knee,.51),p.hips.x,pal.shorts);
+      const thighB=along(l.hip,l.knee,p.hips.x);
+      const stripe0=add(lerp(l.hip,l.knee,.08),mul(thighB.x,s*.091));
+      const stripe1=add(lerp(l.hip,l.knee,.48),mul(thighB.x,s*.086));
+      rod(list,stripe0,stripe1,.007,pal.hem);
+      blob(list,l.knee,thighB,.044,.052,.050,pal.skin);
+      segment(list,meshes.calf,l.knee,l.ankle,p.hips.x,pal.skin);
+      const calfB=along(l.knee,l.ankle,p.hips.x);
+      const sock=lerp(l.knee,l.ankle,.865);
+      rod(list,sock,l.ankle,.031,pal.shoe,.034,meshes.tube,calfB.x);
+      const shoe=l.shoe,foot=(x,y,z)=>local(l.ankle,shoe.x,shoe.y,shoe.z,x,y,z);
+      shape(list,meshes.shoe,foot(0,-.093,.037),shoe,1,.097,1,pal.shoe);
+      blob(list,foot(0,-.084,.044),shoe,.052,.011,.120,pal.sole);
+      blob(list,foot(0,-.038,-.038),shoe,.045,.036,.027,pal.hem);
+      for(const edge of [-1,1])rod(list,foot(edge*.044,-.047,-.021),foot(edge*.046,-.057,.069),.0045,pal.trim);
+      for(const z of [.026,.047,.067]) rod(list,foot(-.026,-.008-z*.31,z),foot(.026,-.009-z*.31,z+.006),.003,pal.lace);
+      // A pele do ombro cobre a união com a cava da camisola.
+      blob(list,l.shoulder,b,.062,.060,.059,pal.skin);
+      segment(list,meshes.upperArm,l.shoulder,l.elbow,side,pal.skin);
+      blob(list,l.elbow,b,.033,.036,.035,pal.skinWarm);
+      const wrist=l.wrist||lerp(l.elbow,l.grip,.804);
+      segment(list,meshes.forearm,l.elbow,wrist,side,pal.skin);
+      const handB=along(wrist,l.grip,l.handAxis||side);
+      if(l.palmDown===false){handB.x=mul(handB.x,-1);handB.z=mul(handB.z,-1);}
+      const palm=lerp(wrist,l.grip,.64);
+      blob(list,palm,handB,.034,.047,.022,pal.skin);
+      for(let j=0;j<4;j++){
+        const c=add(add(l.grip,mul(handB.x,(j-1.5)*.014)),mul(handB.z,.006));
+        blob(list,c,handB,.008,.019-(j===3?.003:0),.015,pal.skinWarm);
+      }
+      blob(list,add(palm,mul(handB.x,-s*.027)),handB,.012,.024,.016,pal.skin);
+    }
+  }
+
+  function feetBase(list,x,z,w=.55,d=.55){
+    for(const s of [-1,1]){
+      const cx=x+s*(w/2-.035);beam(list,[cx,.048,z-d/2],[cx,.048,z+d/2],.062,.06,pal.frame);
+      for(const end of [-1,1])block(list,[cx,.025,z+end*d*.47],.082,.04,.096,pal.dark);
+    }
+    beam(list,[x-w/2,.055,z],[x+w/2,.055,z],.05,.05,pal.frame);
+    list.shadows.push([x,z,w*.8,d*.82,.20]);
+  }
+  function bench(list,z,y,length=.48,width=.39){
+    const h=y-.085;
+    block(list,[0,h,z],width,.079,length,pal.pad);
+    beam(list,[0,h-.055,z-length*.43],[0,h-.055,z+length*.43],.095,.055,pal.frame);
+    for(const sign of [-1,1]){
+      const p=z+sign*length*.34;
+      beam(list,[0,.065,p+sign*.045],[0,h-.05,p],.07,.08,pal.frame);
+      block(list,[0,.044,p+sign*.045],width*1.12,.068,.075,pal.frame);
+    }
+    list.shadows.push([0,z,width*.72,length*.7,.20]);
+  }
+  function chair(list,p,back=true){
+    const z=p.root[2],y=p.root[1];
+    bench(list,z+.035,y,.43,.38);
+    if(back){
+      const a=add(p.root,mul(p.lumbar.z,-.125)),b=torsoPoint(p,0,.39,-.147);
+      beam(list,add(a,mul(p.lumbar.z,-.05)),add(b,mul(p.b.z,-.05)),.067,.06,pal.frame);
+      beam(list,a,b,.305,.078,pal.pad);
+    }
+  }
+  function pivot(list,at,axis=X,size=.064){
+    axle(list,at,axis,.037,size,pal.joint);
+    axle(list,at,axis,.043,size*.43,pal.dark,meshes.hex);
+  }
+  function plate(list,c,axis,r=.185){
+    axle(list,c,axis,.027,r,pal.weight);
+    for(const s of [-1,1]){
+      const face=add(c,mul(axis,s*.027));
+      axle(list,face,axis,.003,r*.76,pal.frame);axle(list,face,axis,.006,r*.265,pal.hub);
+    }
+  }
+  function loadPeg(list,point,s,r=.17){
+    axle(list,add(point,[s*.084,0,0]),X,.115,.019,pal.silver);
+    for(const off of [.057,.115])plate(list,add(point,[s*off,0,0]),X,r);
+  }
+  function dumbbell(list,g,axis=X){
+    axis=unit(axis);
+    axle(list,g,axis,.135,.013,pal.silver);
+    for(const s of [-1,1]){
+      const end=add(g,mul(axis,s*.094));axle(list,end,axis,.037,.060,pal.weight,meshes.hex);
+      axle(list,add(g,mul(axis,s*.134)),axis,.003,.021,pal.hub,meshes.hex);
+    }
+  }
+  function barbell(list,center,half=.46,ez=false){
+    if(ez){
+      const pts=[[-half,0],[-.29,0],[-.20,.043],[-.11,.005],[0,.034],[.11,.005],[.20,.043],[.29,0],[half,0]];
+      for(let k=1;k<pts.length;k++)rod(list,add(center,[pts[k-1][0],0,pts[k-1][1]]),add(center,[pts[k][0],0,pts[k][1]]),.013,pal.silver);
+    }else axle(list,center,X,half,.014,pal.silver);
+    for(const s of [-1,1]){
+      const c=add(center,[s*(half-.064),0,0]);plate(list,c,X,.111);axle(list,add(c,[s*.038,0,0]),X,.015,.025,pal.move);
+    }
+  }
+  function cable(list,a,b){rod(list,a,b,.006,pal.cable);}
+  function handle(list,grip,axis=Y){axle(list,grip,unit(axis),.061,.014,pal.dark);}
+  function tower(list,at,out,height=1.72,pull=0){
+    // A saída do cabo pode ficar acima, ao lado ou ao nível do tornozelo.
+    const [x,,z]=at,[ox,oy,oz]=out,base=[x,.13,z];
+    feetBase(list,x,z,.32,.32);
+    for(const s of [-1,1]){
+      beam(list,[x+s*.119,.09,z],[x+s*.119,height,z],.039,.044,pal.frame);
+      rod(list,[x+s*.061,.15,z],[x+s*.061,height-.055,z],.008,pal.silver);
+    }
+    block(list,[x,height,z],.280,.077,.105,pal.frame);
+    block(list,[x,height*.49,z-.057],.217,height*.86,.028,pal.seam);
+    block(list,[x,.138,z],.258,.085,.185,pal.frame);
+    for(let i=0;i<8;i++){
+      const y=.16+i*.037+(i>3?pull:0);
+      block(list,[x,y,z],.196,.032,.125,pal.weight);
+      if(i===4)block(list,[x+.041,y,z+.064],.034,.011,.012,pal.move);
+    }
+    const route=[x,height-.043,z];
+    cable(list,[x,.445+pull,z],route);
+    if(length(sub(out,route))>.13)beam(list,[x,clamp(oy,.12,height-.02),z],out,.040,.045,pal.frame);
+    cable(list,route,out);axle(list,[ox,oy,oz],X,.023,.042,pal.joint);
+    axle(list,[ox,oy,oz],X,.027,.014,pal.dark);
+    return out;
+  }
+  function resistance(list,x,z,h,hub,lift){
+    const high=[x,h-.055,z+.02],diam=.084;
+    tower(list,[x,0,z],high,h,lift);
+    const guide=[x,hub[1]-.02,hub[2]];
+    beam(list,[x,.09,z],[guide[0],.09,guide[2]],.048,.052,pal.frame);
+    cable(list,high,guide);axle(list,guide,X,.018,.036,pal.joint);
+    const outer=add(hub,[-.022,0,0]);rod(list,guide,outer,.011,pal.cable);axle(list,outer,X,.020,diam,pal.move);
+  }
+  function rope(list,from,grips,distance=.16){
+    const middle=lerp(grips[0],grips[1],.5), joint=add(middle,mul(unit(sub(from,middle)),distance));
+    cable(list,from,joint);
+    for(const g of grips){rod(list,joint,g,.013,pal.dark);blob(list,g,world,.019,.021,.019,pal.dark);}
+  }
+  function station(list,axis,zBack=-.38){
+    feetBase(list,0,zBack+.05,.74,.72);
+    for(const s of [-1,1])beam(list,[s*axis[0],.065,zBack],[s*axis[0],axis[1],axis[2]],.063,.073,pal.frame);
+    beam(list,[-axis[0],axis[1],axis[2]],[axis[0],axis[1],axis[2]],.055,.062,pal.frame);
+  }
+  function smith(list,z){
+    feetBase(list,0,z,.92,.72);
+    for(const s of [-1,1]){
+      const x=s*.48;
+      beam(list,[x,.07,z-.094],[x,1.79,z-.094],.060,.073,pal.frame);
+      rod(list,[x,.08,z],[x,1.78,z],.017,pal.silver);
+    }
+    block(list,[0,1.78,z-.05],1.02,.067,.16,pal.frame);
+  }
+  function smithBar(list,c){
+    axle(list,c,X,.63,.018,pal.silver);
+    for(const s of [-1,1]){
+      const sleeve=add(c,[s*.48,0,0]);
+      rod(list,add(sleeve,[0,-.052,0]),add(sleeve,[0,.052,0]),.031,pal.move);
+      plate(list,add(c,[s*.56,0,0]),X,.155);
+    }
+  }
+  function rails(list){
+    feetBase(list,0,0,.64,.65);
+    for(const s of [-1,1]){
+      const x=s*.285;
+      for(const z of [-.22,.19])beam(list,[x,.065,z],[x,1.06,z],.052,.052,pal.frame);
+      rod(list,[x,1.07,-.32],[x,1.07,.33],.025,pal.dark);
+    }
+  }
+  function mat(list){
+    block(list,[0,.010,-.03],.68,.016,1.90,pal.mat);
+    list.shadows.push([0,-.03,.54,1.18,.18]);
+  }
+
+  function upperMoves(id,t,list){
+    let p;
+    const floor=()=>athlete([0,.939,0],4);
+    if(id==='chest'||id==='incline'){
+      const inclined=id==='incline';
+      p=seated(.54,inclined?-32:-10);chair(list,p);
+      const y=inclined?1.50:1.55,z=inclined?-.24:.15;
+      station(list,[.39,y,z],-.41);
+      for(const l of p.limbs){
+        const s=l.s,pivotAt=[s*.39,y,z],a=inclined?mix(25,57,t):mix(-6,31,t),r=inclined?.65:.62;
+        const end=[s*mix(.315,.272,t),y-r*cos(a),z+r*sin(a)];
+        armTo(l,end,[s*.85,-.95,-.30]);handle(list,l.grip,X);
+        const outer=[s*.39,l.grip[1],l.grip[2]];
+        beam(list,pivotAt,outer,.037,.053,pal.move);rod(list,outer,l.grip,.014,pal.silver);
+        pivot(list,pivotAt);
+        const load=[s*.39,y-.295*cos(a-78),z+.295*sin(a-78)];
+        beam(list,pivotAt,load,.040,.050,pal.move);loadPeg(list,load,s,.127);
+      }
+    }else if(['flyCable','pecDeck','crossLow'].includes(id)){
+      const machine=id==='pecDeck',low=id==='crossLow';
+      p=machine?seated(.54,-5):athlete([0,.93,0],11);
+      if(machine){chair(list,p);station(list,[.21,1.48,-.17]);resistance(list,-.357,-.35,1.36,[-.211,1.44,-.15],.11*t);}
+      else {legTo(p.limbs[1],[.16,.095,.23],[.1,0,1]);legTo(p.limbs[0],[-.17,.095,-.17],[-.1,0,1]);}
+      for(const l of p.limbs){
+        const s=l.s,a=mix(85,-6,t),down=low?mix(.13,.74,t):.16;
+        armFK(l,[s*sin(a),-down,cos(a)],[s*sin(a-22),-down*.80,cos(a-22)]);
+        if(machine){
+          const pivotAt=[s*.204,1.48,-.05],swing=[l.grip[0],1.47,l.grip[2]];
+          beam(list,[s*.21,1.48,-.17],pivotAt,.04,.05,pal.frame);pivot(list,pivotAt,Y);
+          beam(list,pivotAt,swing,.038,.045,pal.move);beam(list,swing,add(l.grip,[0,.07,0]),.035,.035,pal.frame);
+          handle(list,l.grip,Y);
+        }else{
+          const source=[s*.88,low?1.67:1.34,-.16];
+          tower(list,[s*.91,0,-.25],source,low?1.80:1.56,.075*t);
+          const ring=add(l.grip,mul(unit(sub(source,l.grip)),.075));cable(list,source,ring);rod(list,ring,l.grip,.011,pal.dark);handle(list,l.grip,Y);
+        }
+      }
+    }else if(id==='shoulder'){
+      p=seated(.53,-8);chair(list,p);
+      for(const l of p.limbs){
+        const s=l.s;
+        armTo(l,relative(p,l,mix(.432,.225,t),mix(.497,.996,t),mix(.095,.075,t)),[s*1.1,-.60,-.1]);
+        dumbbell(list,l.grip,X);
+      }
+    }else if(id==='sideCable'||id==='sideMachine'){
+      const machine=id==='sideMachine';p=machine?seated():floor();
+      if(machine){chair(list,p);station(list,[.23,1.12,-.22]);resistance(list,-.359,-.385,1.10,[-.233,1.04,-.20],.105*t);}
+      const source=[-.56,.17,.115];if(!machine)tower(list,[-.62,0,.03],source,1.35,.07*t);
+      for(const l of p.limbs){
+        const s=l.s;
+        if(!machine&&s<0){const support=[-.495,1.05,.07];armTo(l,support,[-1,-1,0]);rod(list,[-.62,1.05,.03],l.grip,.018,pal.frame);handle(list,l.grip,Y);continue;}
+        const a=mix(machine?10:-12,84,t);
+        armFK(l,[s*sin(a),-cos(a),.12],machine?[s*sin(a)*.36,-cos(a)*.31,.95]:[s*sin(a+7),-cos(a+7),.20]);
+        if(machine){
+          const j=[s*.23,l.shoulder[1],-.20],pad=add(l.elbow,[s*.032,-.021,0]);
+          pivot(list,j,Z);beam(list,j,[pad[0],pad[1],-.20],.037,.04,pal.move);
+          rod(list,[pad[0],pad[1],-.20],pad,.029,pal.frame);axle(list,pad,Z,.082,.041,pal.pad);
+          rod(list,pad,l.grip,.013,pal.frame);handle(list,l.grip,Z);
+        }else{handle(list,l.grip,Z);cable(list,source,l.grip);}
+      }
+    }else if(id==='frontDB'||id==='frontPlate'){
+      p=floor();
+      for(const l of p.limbs){
+        const a=mix(8,98,t),s=l.s;
+        armFK(l,[id==='frontPlate'?-s*.12:s*.055,-cos(a),sin(a)],[id==='frontPlate'?-s*.21:0,-cos(a+8),sin(a+8)]);
+        if(id==='frontDB')dumbbell(list,l.grip,X);
+      }
+      if(id==='frontPlate'){
+        const mid=lerp(p.limbs[0].grip,p.limbs[1].grip,.5);plate(list,mid,unit([0,cos(85*t),sin(85*t)]),Math.abs(p.limbs[1].grip[0])+.018);
+      }
+    }else if(id==='facePull'){
+      p=athlete([0,.94,0],-5);
+      const out=tower(list,[0,0,.98],[0,1.52,.88],1.66,.08*t);
+      for(const l of p.limbs){
+        const s=l.s;armTo(l,relative(p,l,mix(.09,.255,t),mix(.427,.625,t),mix(.591,.095,t)),[s*1.1,mix(-.8,.22,t),-.23]);
+      }
+      rope(list,out,p.limbs.map(l=>l.grip),.17);
+    }else if(id==='latWide'||id==='latNeutral'||id==='latNeutralWide'){
+      const wide=id==='latWide',parallelWide=id==='latNeutralWide';p=seated(.53,-10);bench(list,.03,.53,.42);
+      const out=tower(list,[0,0,.53],[0,1.80,.18],1.86,.19*t);
+      axle(list,[0,.582,.27],X,.25,.052,pal.pad);
+      beam(list,[0,.55,.49],[0,.58,.27],.043,.05,pal.frame);
+      for(const l of p.limbs){
+        armTo(l,[l.s*(wide?.399:parallelWide?.277:.095),mix(wide?1.50:1.54,wide?1.033:.966,t),mix(.14,.155,t)],[l.s*(wide?1.05:parallelWide?.64:.33),-.90,-.22]);
+        l.handAxis=wide?X:Z;
+      }
+      const c=lerp(p.limbs[0].grip,p.limbs[1].grip,.5),apex=add(c,[0,wide?.047:.079,0]);
+      cable(list,out,apex);
+      for(const l of p.limbs){
+        const j=[wide?l.s*.26:l.grip[0],apex[1],c[2]];rod(list,apex,j,.013,pal.silver);rod(list,j,l.grip,.013,pal.silver);
+        handle(list,l.grip,wide?unit([l.s,-.25,0]):Z);
+      }
+    }else if(['rowOne','rowBoth','rowCable'].includes(id)){
+      const low=id==='rowCable',single=id==='rowOne';p=seated(low?.44:.54,low?3:12);
+      if(low){
+        bench(list,0,.44,.47);
+        for(const l of p.limbs){
+          legTo(l,[l.s*.152,.154,.724],[l.s*.05,1,.05]);
+          block(list,[l.s*.155,.14,.798],.19,.25,.055,pal.pad,axes(16));
+        }
+      }else{
+        chair(list,p,false);station(list,[.345,.39,.69],.53);
+        const pad=torsoPoint(p,0,.285,.136);
+        beam(list,[0,.10,.53],pad,.055,.06,pal.frame);block(list,pad,.244,.25,.055,pal.pad,p.b);
+      }
+      for(const l of p.limbs){
+        const s=l.s;
+        if(single&&s<0){
+          armTo(l,[-.185,.77,.226],[-1,-1,0]);
+          rod(list,[-.10,.77,.26],l.grip,.018,pal.frame);handle(list,l.grip,Z);
+          const base=[-.345,.39,.69],parked=[-.345,.39+.61*cos(4),.69-.61*sin(4)];
+          beam(list,base,parked,.051,.056,pal.move);pivot(list,base);
+          rod(list,parked,[-.236,.94,.624],.018,pal.frame);handle(list,[-.236,.94,.624],Z);loadPeg(list,lerp(base,parked,.53),s,.133);
+          continue;
+        }
+        const a=mix(4,49,t),z=low?mix(.586,.164,t):.69-.61*sin(a);
+        const y=low?mix(l.shoulder[1]-.06,l.shoulder[1]-.162,t):.39+.61*cos(a);
+        armTo(l,[s*(low?.096:.236),y,z],[s*.41,-1,-.91]);l.handAxis=Z;
+        if(!low){
+          const base=[s*.345,.39,.69],corner=[s*.345,l.grip[1],l.grip[2]];
+          pivot(list,base);beam(list,base,corner,.051,.056,pal.move);rod(list,corner,l.grip,.019,pal.frame);handle(list,l.grip,Z);loadPeg(list,lerp(base,corner,.53),s,.133);
+        }
+      }
+      if(low){
+        const out=tower(list,[0,0,.97],[0,.43,.84],1.31,.11*t);
+        rope(list,out,p.limbs.map(l=>l.grip),.115);
+        for(const l of p.limbs)handle(list,l.grip,Z);
+      }
+    }else if(id==='pulloverCable'||id==='pulloverMachine'){
+      const machine=id==='pulloverMachine';p=machine?seated(.53,-8):athlete([0,.918,0],25);
+      if(machine){chair(list,p);station(list,[.275,1.06,-.15]);resistance(list,-.405,-.34,1.16,[-.275,1.01,-.11],.13*t);}
+      for(const l of p.limbs){
+        const s=l.s,a=mix(machine?157:132,13,t);
+        armFK(l,[s*.12,-cos(a),sin(a)],machine?[-s*.16,-cos(a+68),sin(a+68)]:[-s*.20,-cos(a+13),sin(a+13)]);
+        if(machine){
+          const j=[s*.275,l.shoulder[1],l.shoulder[2]],pad=add(l.elbow,[s*.023,0,0]);
+          pivot(list,j);beam(list,j,pad,.044,.05,pal.move);axle(list,pad,X,.060,.047,pal.pad);rod(list,pad,l.grip,.016,pal.silver);handle(list,l.grip,X);
+        }
+      }
+      if(!machine){const out=tower(list,[0,0,.95],[0,1.78,.79],1.84,.12*t);rope(list,out,p.limbs.map(l=>l.grip),.10);}
+    }else{
+      p=athlete([0,.94,0],2,{lift:.071*t});
+      for(const l of p.limbs){
+        armFK(l,[l.s*.18,-1,id==='shrugBar'?.27:.025],[l.s*.02,-1,.12]);
+        if(id==='shrugDB'){l.handAxis=Z;dumbbell(list,l.grip,Z);}
+      }
+      if(id==='shrugBar')barbell(list,lerp(p.limbs[0].grip,p.limbs[1].grip,.5),.54);
+    }
+    return p;
+  }
+
+  function squatMove(id,t,list){
+    const depth=1-t; let p,fulcrum=null,yoke;
+    if(id==='hack'){
+      p=athlete([0,mix(.997,.599,depth),mix(-.045,.173,depth)],-20);
+    }else if(id==='belt'){
+      p=athlete([0,mix(1.015,.605,depth),mix(.015,-.17,depth)],mix(5,22,depth));
+    }else{
+      const reverse=id==='reverse',pendulum=id==='pendulum';
+      const a=pendulum?mix(56,24,depth):mix(41,12,depth),r=pendulum?.86:.95;
+      fulcrum=pendulum?[0,1.94,-.65]:[0,.84,reverse?.89:-.86];
+      yoke=add(fulcrum,[0,pendulum?-r*cos(a):r*sin(a),(reverse?-1:1)*r*(pendulum?sin(a):cos(a))]);
+      const tilt=pendulum?mix(-12,-27,depth):reverse?mix(13,30,depth):-13;
+      const body=axes(tilt),offset=local(O,body.x,body.y,body.z,0,.474,0);
+      p=athlete(sub(yoke,offset),tilt);
+    }
+    const footZ=id==='hack'?.214:id==='pendulum'?.115:id==='lever'?.224:.165;
+    for(const l of p.limbs)legTo(l,[l.s*.176,.184,footZ],[l.s*.15,.1,1]);
+    block(list,[0,.065,footZ],.65,.048,.42,pal.frame);
+    for(const s of [-1,1])block(list,[s*.167,.085,footZ+.02],.22,.012,.34,pal.pad);
+    list.shadows.push([0,footZ,.54,.43,.20]);
+    if(id==='belt'){
+      feetBase(list,0,.04,.62,.65);
+      const waist=add(p.root,[0,.058,0]);blob(list,waist,p.hips,.166,.049,.119,pal.dark);
+      const clip=add(waist,[0,-.025,.095]);cable(list,clip,[0,.065,.09]);
+      for(let j=0;j<4;j++)axle(list,lerp(clip,[0,.065,.09],.1+j*.12),Z,.007,.012,pal.silver);
+      const source=tower(list,[0,0,.65],[0,.12,.52],1.09,.16*t);
+      cable(list,[0,.065,.09],source);
+      for(const l of p.limbs){
+        const s=l.s,g=[s*.235,.99,.415];armTo(l,g,[s*.4,-1,-.2]);
+        beam(list,[s*.235,.07,.45],[s*.235,.99,.45],.04,.048,pal.frame);handle(list,g,Z);
+      }
+    }else{
+      yoke=yoke||torsoPoint(p,0,.435,-.01);
+      const reverse=id==='reverse',back=reverse?1:-1;
+      const padA=torsoPoint(p,0,.03,back*.13),padB=torsoPoint(p,0,.41,back*.135);
+      if(!reverse)beam(list,padA,padB,.296,.073,pal.pad);
+      const frameZ=id==='hack'?-.22:fulcrum[2];
+      feetBase(list,0,frameZ,.80,.65);
+      for(const s of [-1,1])beam(list,[s*.354,.052,frameZ],[s*.288,.060,footZ+.12],.052,.051,pal.frame);
+      if(id==='hack'){
+        beam(list,[-.357,1.66,-.566],[.357,1.66,-.566],.051,.051,pal.frame);
+        for(const s of [-1,1]){
+          const x=s*.357;
+          const railAt=y=>.173-(y-.599)*.548-.158;
+          const a=[x,.13,railAt(.13)],b=[x,1.66,railAt(1.66)],slide=[x,p.root[1]+.20,railAt(p.root[1]+.20)];
+          rod(list,a,b,.022,pal.silver);beam(list,[x,.07,-.60],b,.057,.058,pal.frame);
+          rod(list,add(slide,[0,-.071,.039]),add(slide,[0,.071,-.039]),.039,pal.move);
+          beam(list,slide,add(yoke,[s*.146,0,-.12]),.052,.052,pal.frame);loadPeg(list,slide,s,.152);
+        }
+      }else{
+        const j=fulcrum;
+        station(list,[.39,j[1],j[2]],j[2]-.10);
+        for(const s of [-1,1]){
+          const fixed=[s*.39,j[1],j[2]],moving=[s*.295,yoke[1],yoke[2]];
+          pivot(list,fixed,X,.084);beam(list,fixed,moving,.060,.073,pal.move);loadPeg(list,lerp(fixed,moving,.51),s,.153);
+          beam(list,moving,add(yoke,[s*.139,0,0]),.054,.058,pal.frame);
+        }
+      }
+      for(const l of p.limbs){
+        const s=l.s;const pad=add(yoke,[s*.143,.032,0]);
+        block(list,pad,.083,.061,.215,pal.pad,p.b);
+        const g=torsoPoint(p,s*.216,.429,.117);armTo(l,g,[s*.68,-.93,.36]);
+        rod(list,add(pad,[s*.029,0,.066]),l.grip,.017,pal.silver);handle(list,l.grip,Z);
+      }
+    }
+    return p;
+  }
+  function lowerMoves(id,t,list){
+    if(['hack','lever','reverse','pendulum','belt'].includes(id))return squatMove(id,t,list);
+    let p;
+    if(id==='legPress'){
+      p=seated(.51,-26);chair(list,p);
+      const z=mix(.527,.827,t),y=.443;
+      feetBase(list,0,.52,.67,1.16);
+      for(const l of p.limbs){
+        const s=l.s;legTo(l,[s*.164,y,z],[s*.14,.96,.29]);footAngle(l,-72);
+        armTo(l,[s*.196,.49,-.02],[s*.35,-1,-.85]);handle(list,l.grip,Z);
+        const x=s*.28;rod(list,[x,.19,.30],[x,.19,1.01],.022,pal.silver);
+        block(list,[x,.19,z+.066],.069,.071,.18,pal.move);
+        beam(list,[x,.20,z+.066],[x,.51,z+.085],.045,.045,pal.frame);
+      }
+      block(list,[0,y+.024,z+.093],.55,.42,.055,pal.pad,axes(12));
+    }else if(id==='extension'||id==='extensionOne'){
+      const one=id==='extensionOne';p=seated(.557,-9);chair(list,p);
+      station(list,[.262,.53,.42],.24);
+      resistance(list,-.407,-.075,.94,[-.265,.54,.426],.13*t);
+      for(const l of p.limbs){
+        const s=l.s,active=!one||s>0,a=active?mix(-6,82,t):-5;
+        legFK(l,[s*.07,-.035,1],[0,-cos(a),sin(a)]);footAngle(l,-a);
+        armTo(l,[s*.196,.50,.014],[s*.36,-.8,-1]);handle(list,l.grip,Z);
+        if(active){
+          const j=[s*.265,l.knee[1],l.knee[2]],pad=add(lerp(l.knee,l.ankle,.84),[0,.035*sin(a),.035*cos(a)]);
+          const end=[s*.265,pad[1],pad[2]];
+          pivot(list,j);beam(list,j,end,.036,.045,pal.move);
+          rod(list,end,pad,.019,pal.frame);axle(list,pad,X,.079,.049,pal.pad);
+        }
+      }
+    }else if(id==='stiff'){
+      const depth=1-t,tilt=mix(13,64,depth),b=axes(tilt),a=mix(4,30,depth);
+      const j=[.37,1.46,.92],yoke=[0,j[1]-.818*sin(a),j[2]-.818*cos(a)];
+      p=athlete(sub(yoke,local(O,b.x,b.y,b.z,0,.469,-.018)),tilt);
+      for(const l of p.limbs)legTo(l,[l.s*.151,.133,.073],[l.s*.12,0,1]);
+      station(list,j,.85);
+      block(list,[0,.022,.09],.56,.037,.39,pal.frame);
+      for(const s of [-1,1])beam(list,[s*.29,.032,.16],[s*.34,.061,.89],.054,.05,pal.frame);
+      for(const l of p.limbs){
+        const s=l.s,fixed=[s*j[0],j[1],j[2]],end=add(yoke,[s*.25,0,0]),g=torsoPoint(p,s*.199,.389,.137);
+        beam(list,fixed,end,.052,.066,pal.move);pivot(list,fixed);loadPeg(list,lerp(fixed,end,.44),s,.14);
+        block(list,add(yoke,[s*.142,.029,0]),.082,.07,.205,pal.pad,p.b);
+        rod(list,end,g,.022,pal.frame);armTo(l,g,[s*.55,-1,.0]);handle(list,l.grip,Z);
+      }
+    }else if(id==='hipThrust'){
+      p=athlete([0,mix(.286,.518,t),.035],mix(-64,-89,t),{head:axes(mix(-44,-70,t))});
+      bench(list,-.362,.557,.35,.68);smith(list,.079);
+      const c=[0,p.root[1]+.102,.079];smithBar(list,c);axle(list,c,X,.155,.052,pal.pad);
+      for(const l of p.limbs){
+        const s=l.s;legTo(l,[s*.157,.095,.552],[s*.04,1,.46]);armTo(l,[s*.222,c[1]+.006,c[2]],[s*.6,-.45,-1]);
+      }
+    }else if(id==='split'){
+      const tilt=mix(21,9,t),barZ=.008,b=axes(tilt);
+      const barOffset=local(O,b.x,b.y,b.z,0,.483,-.062);
+      p=athlete([0,mix(.604,.878,t),barZ-barOffset[2]],tilt);
+      const front=p.limbs[1],rear=p.limbs[0];
+      legTo(front,[.117,.095,.337],[.1,0,1]);
+      legTo(rear,[-.115,.384,-.567],[-.15,-1,.52]);footAngle(rear,65);
+      bench(list,-.608,.363,.27,.54);smith(list,barZ);
+      const c=[0,p.root[1]+barOffset[1],barZ];smithBar(list,c);
+      for(const l of p.limbs){armTo(l,[l.s*.306,c[1],barZ],[l.s*.65,-1,-.18]);}
+    }else if(id==='legCurl'||id==='legCurlOne'){
+      p=athlete([0,.657,0],83,{head:axes(76)});
+      bench(list,.019,.661,.94,.39);
+      resistance(list,-.405,-.025,.90,[-.247,.60,-.434],.12*t);
+      for(const l of p.limbs){
+        const s=l.s,active=id==='legCurl'||s>0,a=active?mix(5,106,t):4;
+        legFK(l,[s*.06,-.13,-1],[0,sin(a),-cos(a)]);footAngle(l,78+a);
+        armTo(l,[s*.213,.544,.597],[s*.65,-1,-.16]);handle(list,l.grip,Z);
+        beam(list,[s*.213,.50,.32],[s*.213,.545,.63],.036,.04,pal.frame);
+        if(active){
+          const j=[s*.247,l.knee[1],l.knee[2]],pad=add(lerp(l.knee,l.ankle,.88),[0,.035*cos(a),.035*sin(a)]),end=[j[0],pad[1],pad[2]];
+          beam(list,[j[0],.065,j[2]+.12],j,.052,.055,pal.frame);pivot(list,j);
+          beam(list,j,end,.036,.046,pal.move);axle(list,pad,X,.090,.046,pal.pad);rod(list,end,pad,.020,pal.frame);
+        }
+      }
+    }else if(id==='calfSeat'||id==='calfStand'){
+      const stand=id==='calfStand',a=mix(-12,33,t),toe=[0,.14,.161],fb=axes(a);
+      const ankle=add(toe,sub(mul(fb.y,.09),mul(fb.z,.15)));
+      p=stand?athlete([0,.923+ankle[1]-.095,ankle[2]-.03],5):seated(.551,-2,-.37);
+      if(stand){station(list,[.305,1.52,-.30]);}else chair(list,p,false);
+      block(list,[0,.079,.174],.54,.12,.145,pal.frame);
+      for(const l of p.limbs){
+        const s=l.s,target=[s*.151,ankle[1],ankle[2]];
+        legTo(l,target,[s*.10,.08,1]);footAngle(l,a);
+        const pad=stand?torsoPoint(p,s*.145,.459,.018):add(l.knee,[0,.066,-.045]);
+        block(list,pad,stand?.083:.126,.063,stand?.186:.144,pal.pad,stand?p.b:world);
+        const j=[s*.29,stand?1.50:.30,stand?-.32:.39],end=[s*.255,pad[1],pad[2]];
+        if(!stand)beam(list,[j[0],.05,j[2]],j,.045,.045,pal.frame);
+        beam(list,j,end,.046,.054,pal.move);pivot(list,j);rod(list,end,pad,.018,pal.frame);
+        const g=stand?torsoPoint(p,s*.21,.398,.14):add(pad,[s*.043,.08,0]);
+        armTo(l,g,[s*.5,-.9,stand?.15:-.5]);handle(list,l.grip,Z);
+      }
+    }else if(id==='adductCable'){
+      p=athlete([0,.91,0],3);const l=p.limbs[1],support=p.limbs[0],a=mix(32,-12,t);
+      legTo(support,[-.135,.095,0],[-.10,0,1]);
+      legFK(l,[sin(a),-cos(a),.07],[sin(a)*.96,-cos(a),.13]);
+      const source=tower(list,[.76,0,0],[.65,.15,.07],1.4,.08*t);
+      const cuff=lerp(l.knee,l.ankle,.90);
+      axle(list,cuff,unit(sub(l.ankle,l.knee)),.023,.040,pal.move);cable(list,source,cuff);
+      armTo(l,[.62,1.16,.035],[.45,-1,0]);handle(list,l.grip,Y);
+    }else{
+      p=seated(.53,-12);chair(list,p);feetBase(list,0,.28,.66,.72);
+      resistance(list,-.419,-.105,1.02,[-.125,.29,.03],.12*t);
+      for(const l of p.limbs){
+        const s=l.s,a=mix(53,8,t);
+        legFK(l,[s*sin(a),-.075,cos(a)],[s*.05,-1,.05]);
+        const pad=add(l.knee,[-s*.044,.02,-.060]),j=[s*.101,.29,.03];
+        block(list,pad,.062,.141,.15,pal.pad,axes(0,s*a));pivot(list,j,Y);
+        beam(list,j,[pad[0],.29,pad[2]],.045,.043,pal.move);rod(list,[pad[0],.29,pad[2]],pad,.018,pal.frame);
+        block(list,add(l.ankle,[0,-.091,.04]),.134,.028,.21,pal.frame);
+        armTo(l,[s*.203,.483,-.012],[s*.4,-.9,-1]);handle(list,l.grip,Z);
+      }
+    }
+    return p;
+  }
+
+  function armMoves(id,t,list,phase){
+    let p;
+    if(['altCurl','hammer','concentrate','preacher','ezCurl'].includes(id)){
+      const concentrate=id==='concentrate',machine=id==='preacher';
+      p=concentrate?seated(.51,32):machine?seated(.54,6):athlete([0,.939,0],2);
+      if(concentrate||machine){chair(list,p,false);for(const l of p.limbs)legTo(l,[l.s*(concentrate?.312:.163),.095,.473],[l.s*(concentrate?.45:.08),.15,1]);}
+      if(machine){
+        beam(list,[0,.07,.45],[0,.84,.30],.058,.064,pal.frame);
+        beam(list,[0,.73,.39],[0,.952,.20],.405,.076,pal.pad);
+      }
+      for(const l of p.limbs){
+        const s=l.s,one=id==='hammer'||concentrate;
+        if(one&&s<0){if(concentrate)armTo(l,add(l.knee,[0,.055,0]),[-1,-1,.12]);continue;}
+        const curl=id==='altCurl'?(s>0?(phase<.5?repetition(phase*2):0):(phase>=.5?repetition(phase*2-1):0)):t;
+        const upper=concentrate?[-s*.16,-.95,.28]:machine?[s*.045,-.71,.70]:[s*.17,-.99,.055];
+        const a=machine?mix(42,142,curl):mix(10,139,curl);
+        armFK(l,upper,[-s*(id==='ezCurl'?.09:.075),-cos(a),sin(a)]);
+        const axis=id==='hammer'?Z:id==='altCurl'?unit([sin(mix(23,87,curl)),0,s*cos(mix(23,87,curl))]):X;
+        l.handAxis=axis;
+        if(machine){
+          const j=[s*.262,l.elbow[1],l.elbow[2]],end=[s*.262,l.grip[1],l.grip[2]];
+          pivot(list,j);beam(list,[j[0],.088,j[2]+.16],j,.044,.048,pal.frame);
+          beam(list,j,end,.036,.047,pal.move);rod(list,end,l.grip,.014,pal.silver);handle(list,l.grip,X);if(s<0)loadPeg(list,lerp(j,end,.49),s,.105);
+        }else if(id!=='ezCurl')dumbbell(list,l.grip,axis);
+      }
+      if(id==='ezCurl'){const c=lerp(p.limbs[0].grip,p.limbs[1].grip,.5);barbell(list,add(c,[0,0,-.034]),.43,true);}
+    }else if(id==='pushdown'||id==='overhead'){
+      const over=id==='overhead';p=athlete([0,.933,0],over?9:10);
+      const source=over?[0,.365,-.63]:[0,1.76,.49];
+      tower(list,[0,0,over?-.75:.63],source,over?1.46:1.82,.095*t);
+      for(const l of p.limbs){
+        const s=l.s;
+        if(over){
+          const a=mix(-86,53,t);
+          armFK(l,[s*.18,.965,-.02],[-s*.44,sin(a),-cos(a)]);
+        }else{
+          const a=mix(99,13,t);armFK(l,[s*.11,-1,.21],[-s*.24,-cos(a),sin(a)]);
+        }
+      }
+      if(over)rope(list,source,p.limbs.map(l=>l.grip),.13);
+      else{
+        const center=lerp(p.limbs[0].grip,p.limbs[1].grip,.5);axle(list,center,X,Math.abs(p.limbs[1].grip[0])+.055,.014,pal.dark);cable(list,source,center);
+      }
+    }else if(id==='tricepsMachine'){
+      p=seated(.55,-5);chair(list,p);station(list,[.321,.96,-.27]);
+      resistance(list,-.439,-.345,1.10,[-.321,.96,-.27],.11*t);
+      for(const l of p.limbs){
+        const s=l.s,j=[s*.321,.96,-.27],a=mix(-5,47,t);
+        const g=[s*.225,j[1]-.52*sin(a),j[2]+.52*cos(a)];
+        armTo(l,g,[s*.16,-.62,-1]);const end=[j[0],l.grip[1],l.grip[2]];
+        beam(list,j,end,.038,.051,pal.move);pivot(list,j);rod(list,end,l.grip,.016,pal.silver);handle(list,l.grip,Z);
+      }
+    }else if(id==='dips'){
+      p=athlete([0,mix(.905,1.205,t),mix(.031,.01,t)],mix(13,5,t));rails(list);
+      for(const l of p.limbs){
+        const s=l.s;legFK(l,[s*.04,-1,-.11],[0,-.4,-1]);footAngle(l,38);
+        armTo(l,[s*.285,1.07,.04],[s*.19,-.45,-1]);l.handAxis=Z;
+      }
+    }else if(id==='skullCable'){
+      p=athlete([0,.463,.17],-89);bench(list,-.082,.445,1.15,.36);
+      for(const l of p.limbs){
+        legTo(l,[l.s*.159,.095,.64],[l.s*.09,.5,1]);
+        const a=mix(-27,77,t);armFK(l,[l.s*.08,.92,-.31],[-l.s*.18,sin(a),-cos(a)]);
+      }
+      const c=lerp(p.limbs[0].grip,p.limbs[1].grip,.5);
+      const out=tower(list,[0,0,-1.03],[0,.25,-.89],1.22,.095*t);
+      const points=[[-.237,0],[-.167,.025],[-.089,-.007],[0,.010],[.089,-.007],[.167,.025],[.237,0]];
+      for(let j=1;j<points.length;j++)rod(list,add(c,[points[j-1][0],0,points[j-1][1]]),add(c,[points[j][0],0,points[j][1]]),.012,pal.silver);
+      cable(list,out,add(c,[0,0,.01]));
+    }else if(id==='wristFlex'||id==='wristExt'){
+      const ext=id==='wristExt';p=seated(.52,31);bench(list,-.04,.52,.45,.44);
+      const active=p.limbs[1],rest=p.limbs[0];
+      armTo(rest,add(rest.knee,[0,.051,-.015]),[-1,-1,.13]);
+      const upper=unit([.03,-.95,.30]);
+      active.elbow=add(active.shoulder,mul(upper,upperLength));
+      active.wrist=add(active.elbow,[0,0,.261]);
+      const a=ext?mix(-34,37,t):mix(-40,47,t);
+      active.grip=add(active.wrist,[0,.070*sin(a),.070*cos(a)]);
+      const support=lerp(active.elbow,active.wrist,.42);
+      block(list,add(support,[0,-.060,-.009]),.228,.054,.299,pal.pad);
+      beam(list,[support[0],.07,support[2]],add(support,[0,-.08,0]),.038,.052,pal.frame);
+      block(list,[support[0],.045,support[2]],.28,.054,.26,pal.frame);
+      active.palmDown=ext;dumbbell(list,active.grip,X);
+    }else{
+      const trap=id==='carryBar',walking=id==='carry'||trap,w=phase*2*Math.PI;
+      p=athlete([0,walking?.941+.012*Math.cos(2*w):.940+.002*(1-Math.cos(w)),0],3,{yaw:walking?4*Math.sin(w):0,hips:walking?axes(0,-4*Math.sin(w)):world});
+      for(const l of p.limbs){
+        const s=l.s,sw=s*Math.sin(w),step=s*Math.cos(w);
+        if(walking){
+          legTo(l,[s*.128,.095+.085*Math.max(0,sw),.194*step],[s*.09,.03,1]);footAngle(l,-9*step);
+          armFK(l,[s*.19,-1,-.118*step],[s*.047,-1,.06-.105*step]);
+          if(trap)armTo(l,[s*.295,p.root[1]-.151,.064],[s*.27,-1,-.28]);
+          else dumbbell(list,l.grip,Z);
+          l.handAxis=Z;
+        }else{
+          armFK(l,[s*.22,-1,.02],[s*.075,-1,.10]);
+          const c=add(l.grip,[0,-.121,0]);plate(list,c,X,.139);l.handAxis=Z;
+        }
+      }
+    }
+    if(id==='carryBar'){
+      const c=lerp(p.limbs[0].grip,p.limbs[1].grip,.5);
+      const outline=[[-.328,-.16],[-.159,-.273],[.159,-.273],[.328,-.16],[.328,.16],[.159,.273],[-.159,.273],[-.328,.16],[-.328,-.16]];
+      for(let j=1;j<outline.length;j++)rod(list,add(c,[outline[j-1][0],-.032,outline[j-1][1]]),add(c,[outline[j][0],-.032,outline[j][1]]),.015,pal.frame);
+      for(const l of p.limbs){
+        const s=l.s;handle(list,l.grip,Z);
+        for(const z of [-.070,.070])rod(list,add(c,[s*.328,-.032,z]),add(l.grip,[0,0,z]),.012,pal.silver);
+        const peg=add(c,[s*.425,-.032,0]);axle(list,peg,X,.104,.019,pal.silver);plate(list,peg,X,.139);
+      }
+    }
+    return p;
+  }
+
+  function twist(b,a){return {x:add(mul(b.x,cos(a)),mul(b.z,-sin(a))),y:b.y,z:add(mul(b.x,sin(a)),mul(b.z,cos(a)))};}
+  function coreMoves(id,t,list,phase){
+    let p;
+    if(id==='crunchSeat'||id==='crunchCable'){
+      const seatedMove=id==='crunchSeat';
+      const upper=mix(seatedMove?-4:24,seatedMove?42:66,t),lower=mix(seatedMove?-6:15,seatedMove?6:23,t);
+      const opts={lumbar:axes(lower),hips:axes(seatedMove?-7:4),head:axes(upper+mix(1,13,t))};
+      if(seatedMove){p=seated(.54,upper,0,opts);chair(list,p,false);station(list,[.29,.94,-.24]);}
+      else{
+        p=athlete([0,.44,0],upper,opts);mat(list);
+        for(const l of p.limbs){legFK(l,[l.s*.045,-.84,.53],[0,-.025,-1]);footAngle(l,163);}
+      }
+      for(const l of p.limbs){
+        const s=l.s,g=relative(p,l,seatedMove?.184:.106,seatedMove?.347:.533,seatedMove?.181:.090);
+        armTo(l,g,[s*.48,-.77,.89]);
+        if(seatedMove){
+          const j=[s*.29,.94,-.24],pad=torsoPoint(p,s*.105,.328,.14);
+          const outer=[j[0],pad[1],pad[2]];
+          pivot(list,j);beam(list,j,outer,.039,.049,pal.move);rod(list,outer,pad,.019,pal.frame);axle(list,pad,X,.090,.053,pal.pad);handle(list,l.grip,Z);
+        }
+      }
+      if(!seatedMove){const out=tower(list,[0,0,.79],[0,1.51,.63],1.61,.12*t);rope(list,out,p.limbs.map(l=>l.grip),.13);}
+    }else if(id==='legRaise'){
+      const b=axes(-4),hips=axes(-2-12*t);p=athlete([0,1.009,-.008],-4,{frame:b,hips});rails(list);
+      block(list,[0,1.30,-.145],.32,.37,.075,pal.pad);
+      for(const l of p.limbs){
+        const s=l.s,a=mix(0,86,t);
+        legFK(l,[s*.012,-cos(a),sin(a)],[0,-cos(a-11),sin(a-11)]);footAngle(l,-a);
+        const dx=s*.273-l.shoulder[0],dz=-.04-l.shoulder[2];
+        const elbow=[s*.273,l.shoulder[1]-Math.sqrt(upperLength*upperLength-dx*dx-dz*dz),-.04];
+        l.elbow=elbow;l.grip=add(elbow,[0,.02,Math.sqrt(lowerLength*lowerLength-.02*.02)]);l.handAxis=Y;
+        block(list,[s*.273,elbow[1]-.036,.065],.141,.053,.346,pal.pad);
+        rod(list,[s*.273,1.07,.285],[s*.273,l.grip[1]+.065,.285],.015,pal.frame);handle(list,l.grip,Y);
+      }
+    }else if(id==='wheel'){
+      const knee=[0,.072,-.40],a=mix(-22,58,t),root=add(knee,[0,thighLength*cos(a),thighLength*sin(a)]);
+      p=athlete(root,mix(62,73,t),{head:axes(mix(55,70,t))});mat(list);
+      const shoulder=p.limbs[1].shoulder,dy=shoulder[1]-.129,dx=shoulder[0]-.112;
+      const wheel=[0,.129,shoulder[2]+Math.sqrt(Math.max(.01,.617*.617-dy*dy-dx*dx))],radius=.112;
+      axle(list,wheel,X,.044,radius,pal.dark);axle(list,wheel,X,.046,.078,pal.move);
+      const rot=-(wheel[2]-.006)/radius;
+      for(let i=0;i<5;i++){
+        const angle=i*Math.PI*.4+rot,u=[0,Math.sin(angle),Math.cos(angle)];
+        for(const s of [-1,1]){const face=add(wheel,[s*.048,0,0]);rod(list,add(face,mul(u,.014)),add(face,mul(u,.073)),.006,pal.silver);}
+      }
+      axle(list,wheel,X,.163,.015,pal.dark);
+      for(const l of p.limbs){
+        const s=l.s;l.knee=add(knee,[s*.102,0,0]);l.ankle=add(l.knee,[0,.024,-.424]);footAngle(l,145);
+        armTo(l,add(wheel,[s*.112,0,0]),[s*.29,.13,-1]);
+      }
+    }else if(id==='plank'||id==='sidePlank'){
+      const breath=.004*(.5-.5*Math.cos(phase*Math.PI*2));mat(list);
+      if(id==='plank'){
+        p=athlete([0,.274+breath,-.082],80,{head:axes(80)});
+        for(const l of p.limbs){
+          legFK(l,[l.s*.025,-.14,-1],[0,-.105,-1]);footAngle(l,65);
+          const elbow=add(l.shoulder,[l.s*.014,-.301,.012]);l.elbow=elbow;l.grip=add(elbow,[-l.s*.053,-.006,.316]);l.handAxis=X;
+        }
+      }else{
+        const b={x:[0,.951,-.309],y:[0,.309,.951],z:X};
+        p=athlete([0,.407+breath,-.075],0,{frame:b});
+        for(const l of p.limbs){
+          const s=l.s;
+          legFK(l,[s*.025,s>0?-.427:-.30,s>0?-.91:-.957],[0,s>0?-.425:-.29,s>0?-.91:-.957]);
+          l.shoe={x:b.x,y:unit([0,.25,.968]),z:X};
+          if(s<0){
+            l.elbow=add(l.shoulder,[.008,-.301,0]);l.grip=add(l.elbow,[.305,-.009,.095]);
+          }else armTo(l,add(l.hip,[.088,.041,0]),[.10,.8,-1]);
+        }
+      }
+    }else if(id==='pallof'){
+      p=athlete([0,.926,0],2);const out=tower(list,[.79,0,.05],[.665,1.23,.10],1.46,.052*t);
+      for(const l of p.limbs){
+        legTo(l,[l.s*.221,.095,.013],[l.s*.15,0,1]);
+        armTo(l,[l.s*.028,1.264,mix(.155,.55,t)],[l.s*.47,-1,-.28]);
+      }
+      const c=lerp(p.limbs[0].grip,p.limbs[1].grip,.5);cable(list,out,c);handle(list,c,Y);
+    }else if(id==='sideCrunch'){
+      const upper=mix(9,-20,t),lower=mix(2,-7,t);
+      p=athlete([0,.938,0],1,{frame:axes(1,0,upper),lumbar:axes(0,0,lower),hips:world});
+      const l=p.limbs[1];armTo(l,relative(p,l,.119,.527,.065),[.97,-.6,.15]);
+      const out=tower(list,[.77,0,.05],[.65,1.72,.08],1.78,.07*t);cable(list,out,l.grip);handle(list,l.grip,Y);
+      armTo(p.limbs[0],torsoPoint(p,-.162,.053,.095),[-1,-1,.12]);
+    }else if(id==='twist'||id==='twistDB'){
+      const yaw=39*Math.cos(Math.PI*phase*2),lumbar=axes(-28);
+      p=athlete([0,.159,0],-28,{frame:twist(lumbar,yaw),lumbar,hips:axes(-12)});mat(list);
+      for(const l of p.limbs){
+        legFK(l,[l.s*.09,.53,.85],[0,-.47,.90]);footAngle(l,-18);
+      }
+      const c=torsoPoint(p,0,.233,.333);
+      for(const l of p.limbs)armTo(l,add(c,mul(p.b.x,l.s*(id==='twistDB'?.051:.109))),add(mul(p.b.x,l.s*.69),[0,-.86,-.25]));
+      if(id==='twistDB')dumbbell(list,c,p.b.x);else plate(list,c,p.b.z,.121);
+    }else{
+      const lowHigh=id==='chopUp',u=lowHigh?1-t:t;
+      const yaw=mix(32,-36,u);
+      p=athlete([mix(.046,-.036,u),mix(.928,.888,u),.012],4,{frame:axes(mix(0,12,u),yaw),lumbar:axes(4,yaw*.5),hips:axes(1,yaw*.24)});
+      const out=tower(list,[.85,0,.04],[.73,lowHigh?.18:1.75,.11],lowHigh?1.31:1.82,.09*t);
+      const center=[mix(.365,-.345,u),mix(1.48,.85,u),mix(.288,.331,u)];
+      for(const l of p.limbs){
+        legTo(l,[l.s*.211,.095,l.s*.065],[l.s*.17,0,1]);
+        armTo(l,add(center,[l.s*.024,l.s*.009,0]),[l.s*.47,-.90,-.40]);
+      }
+      const grip=lerp(p.limbs[0].grip,p.limbs[1].grip,.5);handle(list,grip,unit([1,.3,0]));cable(list,out,grip);
+    }
+    return p;
+  }
+
+  // Cada entrada identifica a execução e o equipamento, mesmo quando o plano oferece alternativas.
+  const demos=new Map(), byExercise=new Map();
+  function register(name,move,variants){
+    byExercise.set(name,variants.map(([id,label,yaw,duration=4.4,elevation=11])=>{
+      demos.set(id,{id,label,yaw,duration,elevation,move});return id;
+    }));
+  }
+  register('Wide Chest Press (máquina)',upperMoves,[['chest','Máquina de peito',51]]);
+  register('Press Inclinado Máquina',upperMoves,[['incline','Máquina de press inclinado',58]]);
+  register('Fly Cabo / Peck Deck',upperMoves,[['flyCable','Fly nos cabos',27],['pecDeck','Peck deck',32]]);
+  register('Fly / Cabo Cruz (inferior)',upperMoves,[['crossLow','Cabo cruzado de cima para baixo',30]]);
+  register('Press Ombros Halteres',upperMoves,[['shoulder','Halteres e banco com encosto',30]]);
+  register('Elevações Laterais Cabo',upperMoves,[['sideCable','Elevação unilateral no cabo',19]]);
+  register('Elevações Laterais Máquina',upperMoves,[['sideMachine','Máquina de elevação lateral',28]]);
+  register('Elevações Frontais',upperMoves,[['frontDB','Halteres',57],['frontPlate','Disco',48]]);
+  register('Face Pull Cabo',upperMoves,[['facePull','Polia alta com corda',57]]);
+  register('Pulley / Lat Pulldown (pega larga)',upperMoves,[['latWide','Polia alta com barra larga',60]]);
+  register('Pulley Pega Neutra / Fechada',upperMoves,[['latNeutral','Pega neutra fechada',49],['latNeutralWide','Pega neutra afastada',51]]);
+  register('Remada Unilateral Máquina',upperMoves,[['rowOne','Remada unilateral com apoio de peito',61,6.6]]);
+  register('Remada Bilateral Máquina',upperMoves,[['rowBoth','Remada bilateral com apoio de peito',55,5.6]]);
+  register('Remada Baixa Cabo',upperMoves,[['rowCable','Polia baixa com pega neutra',62]]);
+  register('Pullover Máquina / Cabo',upperMoves,[['pulloverMachine','Máquina de pullover',64],['pulloverCable','Pullover na polia alta',66]]);
+  register('Trapézio Shrug (halteres/barra)',upperMoves,[['shrugDB','Halteres',22,4],['shrugBar','Barra',30,4]]);
+  register('Hack Squat',lowerMoves,[['hack','Hack squat em calhas inclinadas',61,5.1]]);
+  register('SuperSquat / V-Squat',lowerMoves,[['lever','V-squat de alavanca',58,5.1]]);
+  register('Agachamento Reverso',lowerMoves,[['reverse','V-squat de frente para a máquina',65,5.1]]);
+  register('Pendulum Squat',lowerMoves,[['pendulum','Máquina pendular',64,5.1]]);
+  register('Belt Squat',lowerMoves,[['belt','Máquina com cinto pélvico',54,5.1]]);
+  register('Leg Press Horizontal',lowerMoves,[['legPress','Leg press horizontal',70,4.7]]);
+  register('Extensora (bilateral)',lowerMoves,[['extension','Cadeira extensora bilateral',59]]);
+  register('Extensora Unilateral',lowerMoves,[['extensionOne','Cadeira extensora unilateral',50]]);
+  register('Stiff V-Squat',lowerMoves,[['stiff','V-squat de frente para a máquina',69,5.2]]);
+  register('Hip Thrust (Smith)',lowerMoves,[['hipThrust','Máquina Smith e banco',66,5]]);
+  register('Búlgaro (Smith)',lowerMoves,[['split','Máquina Smith com apoio traseiro',57,5.1]]);
+  register('Flexora (bilateral)',lowerMoves,[['legCurl','Máquina flexora deitada',64]]);
+  register('Flexora Unilateral',lowerMoves,[['legCurlOne','Flexora deitada unilateral',57]]);
+  register('Gémeos Máquina (sentado/em pé)',lowerMoves,[['calfSeat','Máquina de gémeos sentado',64,4.7],['calfStand','Máquina de gémeos em pé',58,4.7]]);
+  register('Adutora em Pé (cabo)',lowerMoves,[['adductCable','Polia baixa com tornozeleira',12,4.8]]);
+  register('Adutora Sentado (máquina)',lowerMoves,[['adductSeat','Cadeira adutora',18,4.6,18]]);
+  register('Curl Halteres Alternado',armMoves,[['altCurl','Halteres alternados',39,7.8]]);
+  register('Curl Martelo Unilateral',armMoves,[['hammer','Haltere em pega neutra',46]]);
+  register('Curl Concentrado / Máquina',armMoves,[['concentrate','Curl concentrado com haltere',43],['preacher','Máquina de bíceps com apoio',57]]);
+  register('Curl Barra EZ',armMoves,[['ezCurl','Barra EZ',44]]);
+  register('Trícep Pressdown (cabo)',armMoves,[['pushdown','Polia alta com barra',54]]);
+  register('Trícep Vertical Cabo (overhead)',armMoves,[['overhead','Extensão acima da cabeça com corda',65]]);
+  register('Trícep Máquina',armMoves,[['tricepsMachine','Máquina de extensão sentada',61]]);
+  register('Dips / Ext. Testa Cabo',armMoves,[['dips','Fundos nas paralelas',62],['skullCable','Extensão à testa no cabo e banco',68]]);
+  register('Curl Pulso (antebraço)',armMoves,[['wristFlex','Flexão com palma para cima',55,3.8,15]]);
+  register('Extensão Pulso (antebraço)',armMoves,[['wristExt','Extensão com palma para baixo',55,3.8,15]]);
+  register("Farmer's Carry / Pinça",armMoves,[['carry','Caminhada com halteres',43,1.75],['carryBar','Caminhada com barra hexagonal',46,1.75],['pinch','Pinça isométrica com discos',28,4]]);
+  register('Crunch Máquina / Cabo',coreMoves,[['crunchSeat','Máquina abdominal',62],['crunchCable','Crunch ajoelhado na polia alta',67]]);
+  register('Leg Raise (paralelas)',coreMoves,[['legRaise','Paralelas com apoio de antebraços',60]]);
+  register('Ab Wheel Rollout',coreMoves,[['wheel','Roda abdominal a partir dos joelhos',70,5.2]]);
+  register('Prancha Frontal',coreMoves,[['plank','Prancha nos antebraços',66,4.6]]);
+  register('Cabo Rotacional (Pallof Press)',coreMoves,[['pallof','Polia lateral à altura do peito',40]]);
+  register('Crunch Lateral Cabo',coreMoves,[['sideCrunch','Flexão lateral na polia alta',16]]);
+  register('Prancha Lateral',coreMoves,[['sidePlank','Prancha lateral no antebraço',66,4.6]]);
+  register('Russian Twist',coreMoves,[['twist','Rotação sentada com disco',38,4.2,17],['twistDB','Rotação sentada com haltere',38,4.2,17]]);
+  register('Woodchop Cabo',coreMoves,[['chopDown','Cabo de cima para baixo',29],['chopUp','Cabo de baixo para cima',29]]);
+  const startExtended=new Set(['hack','lever','reverse','pendulum','belt','stiff','split','dips']);
+  function repetition(phase){
+    const smooth=x=>x*x*(3-2*x);
+    if(phase<.055)return 0;
+    if(phase<.411)return smooth((phase-.055)/.356);
+    if(phase<.505)return 1;
+    if(phase<.957)return 1-smooth((phase-.505)/.452);
+    return 0;
+  }
+  function makeScene(id,phase){
+    const conf=demos.get(id),list=[];list.shadows=[];
+    const t=repetition((phase+(startExtended.has(id)?.469:0))%1);
+    const p=conf.move(id,t,list,phase);
+    for(const l of p.limbs){
+      if(l.ankle[1]<.35)list.shadows.push([l.ankle[0],l.ankle[2]+.025,.106,.196,.24*Math.max(.2,1-(l.ankle[1]-.09)*3)]);
+    }
+    if(id==='wristFlex'||id==='wristExt')list.detail=lerp(p.limbs[1].elbow,p.limbs[1].grip,.56);
+    if(id==='hipThrust')list.detail=[0,.47,-.02];
+    list.shadows.push([p.root[0],p.root[2],.43,.44,.12]);human(list,p);
+    return list;
+  }
+  let canvas,renderer,selected,cam,fit,samples=[],phase=0,speed=1,playing=false,raf=0,previous=null,drawTime=0;
+  const get=id=>document.getElementById(id);
+  function paint(){
+    if(!selected||!renderer)return;
+    const rect=canvas.getBoundingClientRect();
+    const dpr=Math.min(renderer.rate===24?1.4:2,window.devicePixelRatio||1);
+    const w=Math.max(1,Math.round(rect.width*dpr)),h=Math.max(1,Math.round(rect.height*dpr));
+    if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+    renderer.render(makeScene(selected.id,phase),cam,fit);
+    get('demo-time').value=String(Math.round(1000*phase));
+  }
+  function updateView(){
+    const view=get('demo-view').value,angle=view==='front'?0:view==='side'?83:selected.yaw;
+    cam=camera(angle,selected.elevation);
+    fit=frameBounds(samples,cam);
+    if(view==='default'&&samples[0].detail){
+      const center=samples[0].detail,hip=selected.id==='hipThrust';
+      fit={cx:dot(center,cam.right),cy:dot(center,cam.up),w:hip?1.77:.84,h:hip?1.07:.54};
+    }
+    paint();
+  }
+  function schedule(){
+    if(!raf&&playing&&selected&&!document.hidden)raf=requestAnimationFrame(tick);
+  }
+  function tick(now){
+    raf=0;if(!selected||!playing||document.hidden)return;
+    if(previous!==null)phase=(phase+Math.min((now-previous)/1000,.12)*speed/selected.duration)%1;
+    previous=now;
+    if(now-drawTime>=1000/renderer.rate){paint();drawTime=now;}
+    schedule();
+  }
+  function stopLoop(){if(raf)cancelAnimationFrame(raf);raf=0;previous=null;}
+  function playControl(){
+    get('demo-play').textContent=playing?'Pausar':'Retomar';
+    get('demo-play').setAttribute('aria-label',playing?'Pausar animação':'Retomar animação');
+    get('demo-play').dataset.playing=String(playing);
+  }
+  function choose(id){
+    stopLoop();selected=demos.get(id);phase=0;drawTime=0;
+    samples=[0,.125,.25,.375,.5,.625,.75,.875].map(q=>makeScene(id,q));
+    canvas.setAttribute('aria-label',get('modal-title').textContent+' — '+selected.label);
+    updateView();playControl();schedule();
+  }
+  function useSoftware(){
+    if(!canvas)return;
+    const fresh=canvas.cloneNode(false);canvas.replaceWith(fresh);canvas=fresh;
+    renderer=softwareRenderer(canvas);if(selected)paint();
+  }
+  function setup(){
+    canvas=get('demo-canvas');
+    try{renderer=gpuRenderer(canvas);}catch{renderer=null;}
+    if(!renderer)useSoftware();
+    else canvas.addEventListener('webglcontextlost',ev=>{ev.preventDefault();useSoftware();},{once:true});
+    get('demo-variant').addEventListener('change',ev=>choose(ev.target.value));
+    get('demo-view').addEventListener('change',updateView);
+    get('demo-play').addEventListener('click',()=>{playing=!playing;stopLoop();playControl();schedule();});
+    for(const btn of document.querySelectorAll('[data-demo-speed]'))btn.addEventListener('click',()=>{
+      speed=Number(btn.dataset.demoSpeed);
+      document.querySelectorAll('[data-demo-speed]').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+    });
+    get('demo-time').addEventListener('input',ev=>{
+      playing=false;stopLoop();playControl();phase=Math.min(.999999,Number(ev.target.value)/1000);paint();
+    });
+    document.addEventListener('visibilitychange',()=>{stopLoop();schedule();});
+    window.addEventListener('resize',()=>{if(selected)paint();});
+  }
+  function open(name){
+    if(!canvas)setup();
+    const ids=byExercise.get(name),variant=get('demo-variant');
+    variant.options.length=0;
+    for(const id of ids)variant.add(new Option(demos.get(id).label,id));
+    get('demo-variant-wrap').hidden=ids.length===1;
+    get('demo-view').value='default';
+    speed=1;playing=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('[data-demo-speed]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.demoSpeed==='1')));
+    choose(ids[0]);
+  }
+  function close(){stopLoop();selected=null;samples=[];}
+  return {open,close};
+})();
+
+let infoTrigger=null;
+function showInfo(i){
+  const e=(EX[currentGrupo]||[])[i];
+  if(!e)return;
+  infoTrigger=document.activeElement;
+  const muscles=MUSCLES[e.nome]||{p:[],s:[]};
+  const tags=[...muscles.p.map(m=>'<span class="tag p">'+m+'</span>'),...muscles.s.map(m=>'<span class="tag s">'+m+'</span>')];
+  document.getElementById('modal-title').textContent=e.nome;
+  document.getElementById('modal-sub').textContent=currentGrupo+' · '+e.metodo;
+  document.getElementById('modal-rows').innerHTML='<div class="demo-muscles">'+tags.join('')+'</div>'+
+    [['Reps alvo',e.reps],['RIR',e.rir],['Método',e.metodo]].map(([k,v])=>'<div class="modal-row"><span>'+k+'</span><span>'+v+'</span></div>').join('');
+  document.getElementById('modal-note').textContent=e.nota;
+  const modal=document.getElementById('modal');modal.classList.add('open');
+  const dialog=modal.querySelector('.modal');dialog.scrollTop=0;dialog.focus({preventScroll:true});
+  ExerciseDemo.open(e.nome);
 }
+function closeModal(ev){if(ev.target===document.getElementById('modal'))closeModalBtn();}
+function closeModalBtn(){
+  ExerciseDemo.close();document.getElementById('modal').classList.remove('open');
+  if(infoTrigger&&infoTrigger.isConnected)infoTrigger.focus({preventScroll:true});infoTrigger=null;
+}
+document.addEventListener('keydown',ev=>{
+  const modal=document.getElementById('modal');
+  if(!modal.classList.contains('open'))return;
+  if(ev.key==='Escape'){ev.preventDefault();closeModalBtn();}
+  if(ev.key==='Tab'){
+    const buttons=Array.from(modal.querySelectorAll('button,select,input')).filter(el=>el.offsetWidth);
+    const first=buttons[0],last=buttons[buttons.length-1],active=document.activeElement;
+    if(ev.shiftKey&&(active===first||active===modal.querySelector('.modal'))){ev.preventDefault();last.focus();}
+    else if(!ev.shiftKey&&active===last){ev.preventDefault();first.focus();}
+  }
+});
 
 // ─── CALORIC ESTIMATE ─────────────────────────────────────────────────
 // ─── PESO PARTILHADO ─────────────────────────────────────────────────
